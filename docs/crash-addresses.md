@@ -20,7 +20,7 @@ that.
 - **What you see:** the game stops by itself, and its crash reporter tries to send a report (the runtime blocks it).
   An access violation, reading an address that differs from run to run.
 - **Seen:** three dumps from one PC (RTX 4060 Ti 8 GB, Series S, held at 30), about two minutes after loading a save
-  at the start of the prologue. A few runs in a hundred minutes or so of repeated loading; most runs do not stop.
+  at the start of the prologue. Roughly 3 of 40 runs that loaded this save.
 - **Cause:** not known. The memory status line just before it in the log (`the title asks the system's memory status
   ... available_mb=0`) comes from the crash reporter and is not the cause.
 
