@@ -1328,6 +1328,39 @@ fn record_ranges(spans: impl IntoIterator<Item = (usize, usize)>) {
     }
 }
 
+/// A full list of changed ranges made room in, keeping every change: those
+/// that touch or overlap made one, then, while more than half of `most` are
+/// left, each two neighbours one range over both (a pass looks at a little
+/// more memory than changed). Clearing the list here instead (as before) let
+/// a texture uploaded already keep old bytes after its memory changed: the
+/// intro's video frames went back during the streaming bursts.
+fn compact(ranges: &mut Vec<(u64, u64)>, most: usize) {
+    join(ranges);
+    while ranges.len() > most / 2 && ranges.len() > 1 {
+        let wide: Vec<(u64, u64)> = ranges.chunks(2).map(|pair| (pair[0].0, pair[pair.len() - 1].1)).collect();
+        *ranges = wide;
+    }
+}
+
+/// Ranges kept for the next one-shot bake (`HostHeap::bake_page_written`).
+const BAKE_MOST: usize = 1 << 14;
+
+/// Keeps `ranges` for the next one-shot bake, at most [`BAKE_MOST`] of them.
+/// DirectStorage can finish many batches between two bakes: past the limit
+/// the ranges are made fewer ([`compact`]: neighbours joined, a bake looks
+/// at a little more memory than changed), not dropped, which left textures
+/// written in the dropped ranges with their old bytes through the bake.
+/// After TaynanGT's fix in TaynanGT/Vice-Tay (af7a9ed).
+fn retain_bake_writes(kept: &mut Vec<(u64, u64)>, ranges: Vec<(u64, u64)>) {
+    kept.extend(ranges);
+    if kept.len() > 256 {
+        join(kept);
+        if kept.len() > BAKE_MOST {
+            compact(kept, 2 * BAKE_MOST);
+        }
+    }
+}
+
 /// Ranges of memory, those that touch made one (DexNom/VIctory 921d8d3b:
 /// several threads map and write, some 5,000 ranges a frame, the same
 /// textures' over and over, and each was looked up).
@@ -4093,16 +4126,7 @@ impl HostHeap {
         let due = crate::watch::page_writes() & 2 != 0;
         let made_due = self.slots_written_under(&ranges, frame, due)[2];
         if !due {
-            let mut kept = BAKE_PAGE_WRITTEN.lock().unwrap_or_else(|e| e.into_inner());
-            kept.extend(ranges);
-            if kept.len() > 256 {
-                join(&mut kept);
-                const MOST: usize = 1 << 14;
-                if kept.len() > MOST {
-                    let drop_n = kept.len() - MOST;
-                    kept.drain(..drop_n);
-                }
-            }
+            retain_bake_writes(&mut BAKE_PAGE_WRITTEN.lock().unwrap_or_else(|e| e.into_inner()), ranges);
         }
         made_due
     }
@@ -8356,6 +8380,32 @@ fn null_view(at: D3D12_CPU_DESCRIPTOR_HANDLE) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// DirectStorage can finish many batches between two one-shot bakes:
+    /// past the limit the kept ranges are made fewer, not dropped, so every
+    /// byte written is still in one of them for the bake. After TaynanGT's
+    /// fix in TaynanGT/Vice-Tay (af7a9ed).
+    #[test]
+    fn bake_writes_keep_every_change_across_batches() {
+        let mut kept = Vec::new();
+        let mut changes = Vec::new();
+        for batch in 0..3u64 {
+            let ranges: Vec<(u64, u64)> = (0..BAKE_MOST as u64 * 2)
+                .map(|i| {
+                    let start = (3 * i + batch) * 8;
+                    (start, start + 2)
+                })
+                .collect();
+            changes.extend_from_slice(&ranges);
+            retain_bake_writes(&mut kept, ranges);
+            assert!(kept.len() <= BAKE_MOST, "batch {batch}: {} kept", kept.len());
+            let lost = changes
+                .iter()
+                .filter(|&&(s, e)| !kept.iter().any(|&(ks, ke)| ks <= s && e <= ke))
+                .count();
+            assert_eq!(lost, 0, "batch {batch}: changed ranges no kept range covers");
+        }
+    }
 
     fn rr(size: u64, offset: u64, len: u64) -> (Option<(u64, u32)>, Option<Cut>) {
         let (range, cut) = raw_range(size, offset, len);

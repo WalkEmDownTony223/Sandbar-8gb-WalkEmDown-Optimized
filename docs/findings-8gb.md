@@ -108,6 +108,18 @@ flash was found in the recordings (the detector's three hits showed no fault whe
 runs with the parts on showed a large black patch flashing for single frames beside the boat among
 the mangroves. No default run stopped at that spot, so whether the parts cause it is not known.
 
+## ProjectLeonida/mandy, checked again (2026-12-02, at f3865cae8)
+
+- **Taken:** physical-page writes kept for the next one-shot skin or clothing bake are now joined
+  when there are too many, not dropped (mandy 2ab0b4b9d, after TaynanGT's fix in
+  TaynanGT/Vice-Tay). Dropped writes leave a bake reading old texture bytes. Its test passes; whether
+  this PC ever reaches the limit in game has not been observed.
+- **Two switches mandy turns on** that exist here but are off (`VICTORY_STORE_BESIDE=1`,
+  `VICTORY_TITLE_PRIORITIES=0`): no gain. Standing in the prison cell, uncapped, median frame 32.5 and
+  34.6 ms without them, 32.3 and 34.4 ms with them. Left off.
+- Of those six runs, two stopped with the `+0xa1fa8e` crash (one with the switches, one without).
+- Not taken: its per-heap list of physical-page writes (this title binds one view heap).
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.

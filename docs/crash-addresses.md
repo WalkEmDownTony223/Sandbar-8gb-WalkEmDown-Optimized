@@ -127,3 +127,6 @@ that.
   seen on quite different PCs (AMD and Intel processors, 16 and 32 GB, Series X
   and Series S).
 - **Reports:** #790, #1100.
+
+Later on 2026-12-02 it stopped 2 of 6 uncapped runs standing in the prison cell. The same crash had
+happened earlier that day before the build those runs used.

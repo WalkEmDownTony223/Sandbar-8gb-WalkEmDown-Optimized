@@ -19,4 +19,7 @@ Later checks with the same build: two 600 s opening runs 31.1 and 31.7 fps and a
 coming-at-submit) are off too, with one frame ahead only, to stop one-frame geometry flashes; arena upload stays on.
 Haze fix ported (`VICTORY_HAZE=0.15`). Details: docs/findings-8gb.md.
 
+2026-12-02: writes kept for a skin or clothing bake are joined, not dropped, past their limit (from
+ProjectLeonida/mandy 2ab0b4b9d, after TaynanGT).
+
 Small sample (one PC, a few runs). `--set VICTORY_POOL_MIRROR=1277` restores the original.
