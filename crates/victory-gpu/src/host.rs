@@ -12033,6 +12033,14 @@ impl HostList {
     /// list: the host texture and the state it leaves, if that is a change.
     /// The list's first use of a texture records nothing: its prelude brings
     /// the texture there at submission.
+    /// The state this list leaves title texture `resource`'s host copy in, if
+    /// it has used it.
+    pub(crate) fn state_of(&self, resource: crate::object::This) -> Option<u32> {
+        let copy = crate::resource::host_copy(resource)?;
+        let states = self.states.lock().unwrap_or_else(|e| e.into_inner());
+        states.get(&(std::sync::Arc::as_ptr(&copy) as usize)).map(|s| s.1)
+    }
+
     pub(crate) fn transition(
         &self,
         resource: crate::object::This,

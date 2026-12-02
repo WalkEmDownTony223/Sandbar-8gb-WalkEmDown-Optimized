@@ -15,4 +15,8 @@ DLSS off:
 
 Later checks with the same build: two 600 s opening runs 31.1 and 31.7 fps and a cell run 27.7 fps, no card loss.
 
+2026-12-02: the other memory-model parts (card pools, heap hooks, card fills, land-in-place, no-guards,
+coming-at-submit) are off too, with one frame ahead only, to stop one-frame geometry flashes; arena upload stays on.
+Haze fix ported (`VICTORY_HAZE=0.15`). Details: docs/findings-8gb.md.
+
 Small sample (one PC, a few runs). `--set VICTORY_POOL_MIRROR=1277` restores the original.

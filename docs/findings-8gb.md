@@ -35,6 +35,24 @@ Held at 30, about 60-75 % of 5-second stretches reach 29 fps or more.
 | `VICTORY_PLACED_READS=1`, `VICTORY_PLACED_FILLS=1` | none; refused submissions unchanged |
 | `VICTORY_LAND_IN_PLACE=0` | refused submissions fall from 0.59 to 0.01 a frame, frame rate unchanged (28.7 fps) |
 
+## Flashing (2026-12-02)
+
+Recorded walks (every frame the screen grabber caught, about 20 a second) found one-frame faults: black wedges on
+the ceiling and floor, black patches on walls, a gate vanishing. Counts vary a lot between identical walks, so only
+large differences mean anything.
+
+| Walk | Result |
+|---|---|
+| Previous defaults | large faults (hundreds to thousands of flagged blocks), 39-124 events |
+| Old tree's texture settings | worse |
+| Conservative timing only | no change |
+| Two timing shortcuts off (relay, card steps) | worse, 15 fps |
+| Threaded translation off | worse |
+| Arena upload off / card pools off | broke characters and walls / partial |
+| Memory model off except arena upload, one frame ahead | 38-42 events, all small (max 61 blocks), 28 fps |
+
+The last row is now the default. Counselor scene and long play not checked yet.
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.

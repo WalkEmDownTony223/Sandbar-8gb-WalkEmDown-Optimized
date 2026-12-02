@@ -116,6 +116,9 @@ const SETTINGS: &[(&str, &str)] = &[
     // Light without the title's ray tracing
     ("VICTORY_AMBIENT", "0.8"),
     ("VICTORY_AMBIENT_AIR", "1"),
+    // The brown veil in fogged rooms: 15 % of the fog's light along near
+    // views, all of it for the sky and far views (from the 8 GB tree).
+    ("VICTORY_HAZE", "0.15"),
     // (VICTORY_AMBIENT_SPECULAR off: its stand-in reflections took garbage colours, whole
     // vehicles green or purple, 2026-11-28; F1 REFLECTION ESTIMATE turns it on)
     // Rays miss every node while the structure builder is off (no garbage
@@ -176,18 +179,22 @@ const SETTINGS: &[(&str, &str)] = &[
     // (the heaps' sweep 0.6 s a frame, the card 1.9 s): fixed one at a time.
     // The title's write-combined 185 MiB front in the card's memory, its
     // CPU's stores the upload (crate victory-gpu, cardpool.rs):
-    ("VICTORY_CARD_POOLS", "185:38:47"),
+    // 8 GB NVIDIA cards: the memory-model parts below off. With them a walk through the prison
+    // showed one-frame black wedges, missing walls and gates (recorded, 2026-12-02); with them off
+    // only small flickers, at the same frame rate. Arena uploads stay on: off, characters and walls
+    // broke.
+    ("VICTORY_CARD_POOLS", "0"),
     // The title's stores into its descriptor heap hooked, so the heap's sync
     // reads only the records written (with the heap in the card pools' lead,
     // reading it whole cost 35 ms a frame, 1.3 with the hooks), and the
     // write watch learns the 4 KiB parts written (heap_hooks.rs):
-    ("VICTORY_HEAP_HOOKS", "1"),
+    ("VICTORY_HEAP_HOOKS", "0"),
     // Constant buffers out of those pools copied by the card:
-    ("VICTORY_CARD_FILLS", "1"),
+    ("VICTORY_CARD_FILLS", "0"),
     // The 16 GiB arena refreshed as its writers tell, not guarded or watched:
     ("VICTORY_ARENA_UPLOAD", "1"),
     // Cached GPU memory the title reads back written by the card in place:
-    ("VICTORY_LAND_IN_PLACE", "2"),
+    ("VICTORY_LAND_IN_PLACE", "0"),
     // The title's 1277 MiB pool mirrored on the card: one sweep and upload a
     // submission, shader writes landed by a compare on the card
     // (arena/mirror.rs). Some faces still load gray with it.
@@ -205,15 +212,15 @@ const SETTINGS: &[(&str, &str)] = &[
     ("VICTORY_POOL_BACK", "0"),
     // No guards outside the heaps of descriptors: the title's threads do not
     // wait on the write watch (watch.rs, `no_guards`).
-    ("VICTORY_NO_GUARDS", "1"),
+    ("VICTORY_NO_GUARDS", "0"),
     // The heap pass waited for at submission, not at the title's list close.
     // Not with VICTORY_SUBMIT_SPLIT: the two together glitched (2026-12-01).
-    ("VICTORY_COMING_AT_SUBMIT", "1"),
+    ("VICTORY_COMING_AT_SUBMIT", "0"),
     // The title may present while the frame before is still in our line
     // (one frame more ahead than before), its own fences pacing it as on the
     // console: the image held; the title's wait at presents went from 11.8
     // ms a frame to none (2026-12-01). With room in the line for it.
-    ("VICTORY_SUBMIT_FRAMES", "2"),
+    ("VICTORY_SUBMIT_FRAMES", "1"),
     ("VICTORY_SUBMIT_DEPTH", "128"),
     // Copies of title memory outside buffers cut finer: on a 256 KiB grid,
     // from the first address read; and a mesh program's vertex stream (a
@@ -2365,16 +2372,16 @@ VICTORY_MENU_ULTRA=1
         for (o, profile) in [(options(), "Series X"), (series_s, "Series S")] {
             let (s, _) = settings(&o, &[], Some(Path::new("x")));
             for (k, v) in [
-                ("VICTORY_CARD_POOLS", "185:38:47"),
-                ("VICTORY_HEAP_HOOKS", "1"),
-                ("VICTORY_CARD_FILLS", "1"),
+                ("VICTORY_CARD_POOLS", "0"),
+                ("VICTORY_HEAP_HOOKS", "0"),
+                ("VICTORY_CARD_FILLS", "0"),
                 ("VICTORY_ARENA_UPLOAD", "1"),
-                ("VICTORY_LAND_IN_PLACE", "2"),
+                ("VICTORY_LAND_IN_PLACE", "0"),
                 ("VICTORY_POOL_MIRROR_TEXTURES", "1"),
                 ("VICTORY_POOL_BACK", "0"),
-                ("VICTORY_NO_GUARDS", "1"),
-                ("VICTORY_COMING_AT_SUBMIT", "1"),
-                ("VICTORY_SUBMIT_FRAMES", "2"),
+                ("VICTORY_NO_GUARDS", "0"),
+                ("VICTORY_COMING_AT_SUBMIT", "0"),
+                ("VICTORY_SUBMIT_FRAMES", "1"),
                 ("VICTORY_SUBMIT_DEPTH", "128"),
                 ("VICTORY_WINDOW_KB", "256"),
                 ("VICTORY_WINDOW_TAILS", "1"),

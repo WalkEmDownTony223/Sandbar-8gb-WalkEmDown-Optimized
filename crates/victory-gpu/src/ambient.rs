@@ -86,6 +86,12 @@ pub(crate) enum Role {
     /// Gives the reflection rays that found nothing the sky's light
     /// (`CS_RayMiss`, not `CS_RayMiss_Volumetrics` nor the screen probes').
     Miss,
+    /// Gathers the fog along each view ray at half size (`CS_Gather_Classified`,
+    /// one program a kind of tile): what [`thin_haze`] takes a share of.
+    Gather,
+    /// First reads what was gathered (`CS_ReconstructRaymarch...`): the share
+    /// is taken just before it.
+    Reconstruct,
 }
 
 /// The program's part in this, by its name in the container.
@@ -99,6 +105,10 @@ pub(crate) fn role(container: &[u8]) -> Option<Role> {
         Some(Role::Air)
     } else if is_miss(container) {
         Some(Role::Miss)
+    } else if has(b"CS_Gather_Classified") {
+        Some(Role::Gather)
+    } else if has(b"CS_ReconstructRaymarch") {
+        Some(Role::Reconstruct)
     } else {
         None
     }
@@ -458,6 +468,28 @@ void clear_air(uint3 at : SV_DispatchThreadID) {
 }
 #endif
 
+#ifdef HAZE
+RWTexture2D<float4> fog : register(u0);
+Texture2D<float2> ends : register(t0);
+// The light the fog adds along each view ray: `level` of it is kept where the
+// view ends near (`constant` metres), all of it where it ends far (`strength`
+// metres) or in the sky. Of a texel's distance and its four neighbours' the
+// farthest counts: at a cloud's or a window's edge the light stays.
+[RootSignature(RS)]
+[numthreads(8, 8, 1)]
+void thin_haze(uint3 at : SV_DispatchThreadID) {
+    uint w, h;
+    fog.GetDimensions(w, h);
+    if (at.x >= w || at.y >= h) return;
+    int2 q = int2(at.xy);
+    float end = max(max(ends.Load(int3(q, 0)).g, max(ends.Load(int3(q + int2(1, 0), 0)).g, ends.Load(int3(q - int2(1, 0), 0)).g)),
+                    max(ends.Load(int3(q + int2(0, 1), 0)).g, ends.Load(int3(q - int2(0, 1), 0)).g));
+    float kept = lerp(level, 1.0, smoothstep(constant, strength, end));
+    float4 c = fog[at.xy];
+    fog[at.xy] = float4(c.rgb * kept, c.a);
+}
+#endif
+
 #ifdef REFLECT
 RWTexture2D<float3> reflected : register(u0);
 // Each texel of the reflections' image (half the picture's size): the light
@@ -681,6 +713,7 @@ struct Pass {
     raise: ID3D12PipelineState,
     air: ID3D12PipelineState,
     reflect: ID3D12PipelineState,
+    haze: ID3D12PipelineState,
     /// `None`: it did not compile (the others stand all the same).
     bound: Option<ID3D12PipelineState>,
     cells: ID3D12Resource,
@@ -715,6 +748,7 @@ fn make(device: &ID3D12Device, buffer: impl Fn(u64) -> Option<ID3D12Resource>) -
     let raise = pipeline("RAISE", s!("raise"))?;
     let air = pipeline("AIR", s!("clear_air"))?;
     let reflect = pipeline("REFLECT", s!("reflect_light"))?;
+    let haze = pipeline("HAZE", s!("thin_haze"))?;
     let bound = pipeline("BOUND", s!("bound_light"))
         .inspect_err(|e| tracing::warn!(error = %e, "no stand-in for reflections without the scene's depth"))
         .ok();
@@ -728,6 +762,7 @@ fn make(device: &ID3D12Device, buffer: impl Fn(u64) -> Option<ID3D12Resource>) -
         raise,
         air,
         reflect,
+        haze,
         bound,
         cells: made(CELL_BYTES)?,
         points: made(POINT_BYTES)?,
@@ -796,6 +831,84 @@ pub(crate) fn around() -> Option<(&'static ID3D12Resource, &'static ID3D12Resour
     }
     let pass = pass()?;
     Some((&pass.cells, &pass.points, level, constant))
+}
+
+/// Where a fog gathering program writes the light the fog adds along the view
+/// (R16G16B16A16_FLOAT, half the picture's size): root parameter, dwords.
+pub(crate) const HAZE: (u8, u32) = (1, 128);
+
+/// The share of the fog's light along the view that is kept where the view
+/// ends near (`VICTORY_HAZE=<0 to 1>`; unset or 1: all of it, as the title has
+/// it). Without rays the probes hold the sky's light indoors too, and rooms
+/// with fog get a brown veil. The same image holds the light of the sky and
+/// its clouds, so all of it is kept from [`HAZE_FAR`] metres on. (Ported from
+/// the VIctory-NVIDIA-8GB tree.)
+fn haze() -> f32 {
+    static SET: OnceLock<f32> = OnceLock::new();
+    *SET.get_or_init(|| parse_haze(&std::env::var("VICTORY_HAZE").unwrap_or_default()))
+}
+
+fn parse_haze(set: &str) -> f32 {
+    set.trim().parse().ok().filter(|v: &f32| (0.0..=1.0).contains(v)).unwrap_or(1.0)
+}
+
+pub(crate) fn haze_on() -> bool {
+    haze() < 1.0
+}
+
+/// A gathering program ran whose distances were not found (said once).
+pub(crate) fn note_no_distances() {
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| tracing::warn!("a fog gathering program binds no distances of its size: not thinned (VICTORY_HAZE)"));
+}
+
+/// Views that end nearer than the first keep [`haze`]'s share of the fog's
+/// light, ones that end farther than the second all of it (metres).
+const HAZE_NEAR: f32 = 40.0;
+const HAZE_FAR: f32 = 120.0;
+
+/// Takes [`haze`]'s share of the fog's light in `image`, in `list` with the
+/// view heap set, the image in unordered access and `ahead` (its second
+/// channel each texel's distance along the view in metres) readable by compute
+/// shaders. Replaces the list's compute root signature and pipeline; false if
+/// it recorded nothing.
+pub(crate) fn thin_haze(
+    list: &HostList,
+    image: D3D12_GPU_DESCRIPTOR_HANDLE,
+    ahead: D3D12_GPU_DESCRIPTOR_HANDLE,
+    size: [u32; 2],
+) -> bool {
+    if !haze_on() {
+        return false;
+    }
+    let Some(pass) = pass() else {
+        return false;
+    };
+    static SAID: std::sync::Once = std::sync::Once::new();
+    SAID.call_once(|| tracing::info!(share = haze(), ?size, "the fog's light along the view is thinned (VICTORY_HAZE)"));
+    list.keep(&pass.cells);
+    list.keep(&pass.points);
+    let mut words = [0u32; WORDS];
+    words[0] = haze().to_bits();
+    words[1] = HAZE_NEAR.to_bits();
+    words[2] = HAZE_FAR.to_bits();
+    let l = &list.list;
+    // SAFETY: an open list with the heap of the view set; the title's gathering
+    // programs wrote the image through it and nothing has read it since;
+    // buffers the list keeps.
+    unsafe {
+        uav_barrier(l);
+        l.SetComputeRootSignature(&pass.root);
+        l.SetComputeRoot32BitConstants(0, WORDS as u32, words.as_ptr().cast(), 0);
+        l.SetComputeRootDescriptorTable(1, ahead);
+        l.SetComputeRootDescriptorTable(2, image);
+        l.SetComputeRootUnorderedAccessView(3, pass.cells.GetGPUVirtualAddress());
+        l.SetComputeRootUnorderedAccessView(4, pass.points.GetGPUVirtualAddress());
+        l.SetPipelineState(&pass.haze);
+        l.Dispatch(size[0].div_ceil(8), size[1].div_ceil(8), 1);
+        uav_barrier(l);
+    }
+    true
 }
 
 fn uav_barrier(list: &ID3D12GraphicsCommandList) {
@@ -1166,6 +1279,8 @@ pub(crate) fn after(list: &HostList, role: Role, views: &Views) -> bool {
             uav_barrier(l);
         };
         match role {
+            // Their own pass ([`thin_haze`]).
+            Role::Gather | Role::Reconstruct => {}
             Role::Radiance => {
                 run(&pass.keep, 8, 9, 1);
                 run(&pass.mean, 1, 1, 1);

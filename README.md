@@ -6,7 +6,9 @@
 
 | Change | Why |
 |---|---|
-| `VICTORY_POOL_MIRROR=0` by default | With the mirror the prison cell ran at 12-13 fps (card about 98 % busy); without it 28-29 fps. Their [issue 11](https://github.com/SandBar-developer/VIctory-SandBar/issues/11) reports the mirror also freezes faces. The other memory-model parts stay on: switching them off too broke a cutscene. |
+| Memory-model parts off by default: card pools, heap hooks, card fills, land-in-place, no-guards, heap pass at submit; one frame ahead only (`VICTORY_SUBMIT_FRAMES=1`) | Recorded prison walks showed one-frame black wedges, missing walls and gates with them on; off, only small flickers. Upload-by-notice stays on (off, characters broke). |
+| Haze fix `VICTORY_HAZE=0.15` (ported from our 8 GB tree) | Removes the brown veil in fogged rooms; the sky keeps its light. |
+| `VICTORY_POOL_MIRROR=0` by default | With the mirror the prison cell ran at 12-13 fps (card about 98 % busy); without it 28-29 fps. Their [issue 11](https://github.com/SandBar-developer/VIctory-SandBar/issues/11) reports the mirror also freezes faces. (See the first row for the other memory-model parts.) |
 | `VICTORY_D3D12_BACKGROUND=0` by default | The driver does no shader work in the background. In our other tree this stopped graphics-card losses on this PC. |
 | 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`) | Guards against a stack overflow in NVIDIA's compiler (idea from ProjectLeonida/mandy#2929). |
 | Upstream pull requests [13](https://github.com/SandBar-developer/VIctory-SandBar/pull/13) (pwu2775-dev) and [14](https://github.com/SandBar-developer/VIctory-SandBar/pull/14) (Kilvoctu) | Heap-group size alignment; a failing test fixture. |
@@ -19,7 +21,9 @@ RTX 4060 Ti 8 GB, driver 621.40, Ryzen 5 7600X, 32 GB, Windows 11 25H2, resizabl
 |---|---|---|
 | Opening cutscenes (average) | 31-34 fps | 27.2 fps |
 | Prison cell | 28-29 fps | 12-13 fps |
-| Opening, held at 30 (`--fps 30`) | 27.9-29.0 fps | not measured |
+| Opening, held at 30 (`--fps 30`), before the 2026-12-02 morning changes | 27.9-29.0 fps | not measured |
+| Opening, held at 30, current build | 27.6 fps | not measured |
+| Prison walk (recorded), current build | 27.8 fps | not measured |
 
 For comparison, our earlier tree: 23-24 fps in the opening, about 27 in the cell. Everything tried, including what
 did not help: [docs/findings-8gb.md](docs/findings-8gb.md).

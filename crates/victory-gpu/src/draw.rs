@@ -619,6 +619,17 @@ fn argument_copies(first: &std::sync::Arc<crate::shadow::Shadow>) -> Vec<(u64, I
     live.iter().map(|s| (s.id(), s.buffer.clone())).collect()
 }
 
+/// The fog image a gathering program wrote and the distances it marched to.
+#[derive(Clone, Copy)]
+struct GatheredFog {
+    heap: usize,
+    image: D3D12_GPU_DESCRIPTOR_HANDLE,
+    size: [u32; 2],
+    texture: usize,
+    ahead: D3D12_GPU_DESCRIPTOR_HANDLE,
+    ahead_texture: usize,
+}
+
 /// What one title list has set, and what its host list was last given.
 #[derive(Default)]
 pub(crate) struct State {
@@ -673,6 +684,9 @@ pub(crate) struct State {
     /// the indirect light follows (`crate::ambient`): root parameter, bytes
     /// into the view heap.
     ambient_tables: Vec<(u8, u32)>,
+    /// The fog's light a gathering program last wrote, for
+    /// `crate::ambient::thin_haze`.
+    gathered_fog: std::cell::Cell<Option<GatheredFog>>,
     /// What the host list has: pipeline, root signature, heaps.
     host_pipeline: usize,
     /// Graphics, compute.
@@ -5121,6 +5135,7 @@ impl State {
         if self.sky_miss_left_out(p) {
             return;
         }
+        self.thin_fog_before(list, p);
         if !self.bind(list, p, true) {
             DROPPED.fetch_add(1, Ordering::Relaxed);
             // A stage of the structure builder that cannot be bound is a
@@ -5170,7 +5185,7 @@ impl State {
         self.buffers_written();
         DISPATCHED.fetch_add(1, Ordering::Relaxed);
         if let Some(role) = p.stages.first().and_then(|s| s.shader.ambient)
-            && crate::ambient::on(role)
+            && (crate::ambient::on(role) || (crate::ambient::haze_on() && role == crate::ambient::Role::Gather))
             && ![x, y, z].contains(&0)
             && self.ambient(list, p, role)
         {
@@ -5211,7 +5226,41 @@ impl State {
 
     /// The stand-in for the indirect light after a dispatch of `p`
     /// (`crate::ambient`). Whether it recorded anything.
+    /// Before a dispatch of `p` binds anything: if it is the first program to
+    /// read the fog a gathering program wrote in this list,
+    /// [`crate::ambient::thin_haze`] runs on that image, which is moved to
+    /// unordered access for it and back again. (Written in whatever state it
+    /// was in, the card stopped answering in some runs of the other tree.)
+    fn thin_fog_before(&mut self, list: &HostList, p: &HostPipeline) {
+        const UNORDERED_ACCESS: u32 = 0x8;
+        const COMPUTE_READ: u32 = 0x40;
+        if p.stages.first().and_then(|s| s.shader.ambient) != Some(crate::ambient::Role::Reconstruct) {
+            return;
+        }
+        let Some(fog) = self.gathered_fog.take() else {
+            return;
+        };
+        let (Some(before), Some(ahead_before)) = (list.state_of(fog.texture as This), list.state_of(fog.ahead_texture as This)) else {
+            return;
+        };
+        if fog.heap != self.heaps[0] {
+            return;
+        }
+        crate::list::ensure_state(list, fog.texture as This, UNORDERED_ACCESS);
+        let read = if ahead_before & COMPUTE_READ != 0 { ahead_before } else { COMPUTE_READ };
+        crate::list::ensure_state(list, fog.ahead_texture as This, read);
+        if crate::ambient::thin_haze(list, fog.image, fog.ahead, fog.size) {
+            self.host_pipeline = 0;
+            self.host_roots[1] = 0;
+        }
+        crate::list::ensure_state(list, fog.ahead_texture as This, ahead_before);
+        crate::list::ensure_state(list, fog.texture as This, before);
+    }
+
     fn ambient(&self, list: &HostList, p: &HostPipeline, role: crate::ambient::Role) -> bool {
+        if role == crate::ambient::Role::Reconstruct {
+            return false;
+        }
         use crate::ambient::{AIR, DEPTH, LIGHT, MISS_DEPTH, MISS_LIGHT, MissNote, RADIANCE, Role, Views};
         let Some(t) = p.stages.first().map(|s| s.translated()) else {
             return false;
@@ -5275,11 +5324,56 @@ impl State {
             }
             Some((desc, handle))
         };
+        if role == Role::Gather {
+            if let Some((d, image)) = entry(ResourceType::Uav, crate::ambient::HAZE)
+                && d.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D
+                && d.Format.0 == 10
+            {
+                let texture_at = |(slot, offset): (u8, u32)| match self.roots_ref(true).get(usize::from(slot)) {
+                    Some(Root::Table(table)) => crate::descriptor::view(table + u64::from(offset) * 4)
+                        .map(|v| crate::descriptor::host::placed_texture(&v).unwrap_or(v))
+                        .and_then(|v| match v {
+                            View::Shader(r, _) | View::Unordered(r, ..) => Some(r),
+                            _ => None,
+                        }),
+                    _ => None,
+                };
+                // The distances along the view: the second channel of its
+                // two-channel 32-bit float texture of the image's size.
+                let size = [d.Width as u32, d.Height];
+                let ahead = t
+                    .used
+                    .iter()
+                    .filter(|u| u.kind == ResourceType::Srv && u.root == RootType::Table)
+                    .find_map(|u| {
+                        let at = (u.slot, u.table_offset_dwords);
+                        let (a, handle) = entry(ResourceType::Srv, at)?;
+                        let fits = a.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE2D
+                            && a.Format.0 == 16
+                            && a.Width == u64::from(size[0])
+                            && a.Height == size[1];
+                        fits.then(|| texture_at(at).map(|texture| (handle, texture))).flatten()
+                    });
+                match (texture_at(crate::ambient::HAZE), ahead) {
+                    (Some(texture), Some((ahead, ahead_texture))) => self.gathered_fog.set(Some(GatheredFog {
+                        heap: self.heaps[0],
+                        image,
+                        size,
+                        texture,
+                        ahead,
+                        ahead_texture,
+                    })),
+                    _ => crate::ambient::note_no_distances(),
+                }
+            }
+            return false;
+        }
         let at = match role {
             Role::Resolve => LIGHT,
             Role::Radiance => RADIANCE,
             Role::Air => AIR,
             Role::Miss => MISS_LIGHT,
+            Role::Gather | Role::Reconstruct => crate::ambient::HAZE,
         };
         // Variants of the miss program bind the rays' image and the depth at
         // other places of their tables than the one found first (run
@@ -5370,6 +5464,8 @@ impl State {
             }
         };
         let depth = match role {
+            // (Gather returned above; Reconstruct never gets here.)
+            Role::Gather | Role::Reconstruct => None,
             Role::Resolve => usual_depth(DEPTH).or_else(|| {
                 let size = image.as_ref().map(|(d, _)| (d.Width, d.Height));
                 scan(ResourceType::Srv, &|d| depth_like(d) && size == Some((d.Width, d.Height)))
@@ -7230,6 +7326,7 @@ impl State {
                 DRAW | INDEXED => self.prepare(list, kind == INDEXED),
                 MESH => self.prepare_for(list, false, true),
                 DISPATCH => {
+                    self.thin_fog_before(list, p);
                     let bound = self.bind(list, p, true);
                     if bound {
                         note_defrag(p, None);
@@ -7308,8 +7405,9 @@ impl State {
         // the run before: the tables noted are another program's.)
         if kind == DISPATCH
             && !joined
-            && let Some(role @ crate::ambient::Role::Miss) = p.stages.first().and_then(|s| s.shader.ambient)
-            && crate::ambient::on(role)
+            && let Some(role @ (crate::ambient::Role::Miss | crate::ambient::Role::Gather)) =
+                p.stages.first().and_then(|s| s.shader.ambient)
+            && (crate::ambient::on(role) || (crate::ambient::haze_on() && role == crate::ambient::Role::Gather))
         {
             unsettle_indirect(list);
             if self.ambient(list, p, role) {
