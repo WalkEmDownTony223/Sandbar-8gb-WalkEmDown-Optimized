@@ -1,4 +1,4 @@
-# This fork: SandBar tuned for an 8 GB NVIDIA card
+# Sandbar-8gb-WalkEmDown-Optimized: SandBar tuned for an 8 GB NVIDIA card
 
 A fork of [SandBar-developer/VIctory-SandBar](https://github.com/SandBar-developer/VIctory-SandBar)
 (GPL-3.0, same license; all credit for the work it builds on is theirs and their sources').
@@ -12,5 +12,7 @@ DLSS off:
 - `VICTORY_D3D12_BACKGROUND=0` by default (card losses on this PC without it, in our other tree).
 - 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`; idea from ProjectLeonida/mandy#2929).
 - Upstream pull requests 13 (heap-group alignment, by pwu2775-dev) and 14 (test fixture, by Kilvoctu).
+
+Later checks with the same build: two 600 s opening runs 31.1 and 31.7 fps and a cell run 27.7 fps, no card loss.
 
 Small sample (one PC, a few runs). `--set VICTORY_POOL_MIRROR=1277` restores the original.

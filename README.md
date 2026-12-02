@@ -1,3 +1,6 @@
+> **Fork: Sandbar-8gb-WalkEmDown-Optimized** - SandBar tuned for 8 GB NVIDIA cards. What differs and the
+> measurements: [NVIDIA-8GB.md](NVIDIA-8GB.md). Original: [SandBar-developer/VIctory-SandBar](https://github.com/SandBar-developer/VIctory-SandBar).
+
 # VIctory-SandBar
 
 VIctory-SandBar runs an Xbox Series title's own executable natively on Windows,
