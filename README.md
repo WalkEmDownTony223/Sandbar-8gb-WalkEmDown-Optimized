@@ -1,5 +1,30 @@
-> **Fork: Sandbar-8gb-WalkEmDown-Optimized** - SandBar tuned for 8 GB NVIDIA cards. What differs and the
-> measurements: [NVIDIA-8GB.md](NVIDIA-8GB.md). Original: [SandBar-developer/VIctory-SandBar](https://github.com/SandBar-developer/VIctory-SandBar).
+# Sandbar-8gb-WalkEmDown-Optimized
+
+[SandBar](https://github.com/SandBar-developer/VIctory-SandBar) tuned for **8 GB NVIDIA cards**. GPL-3.0 like the original; the work this builds on is theirs and their sources'.
+
+## What this fork changes
+
+| Change | Why |
+|---|---|
+| `VICTORY_POOL_MIRROR=0` by default | With the mirror the prison cell ran at 12-13 fps (card about 98 % busy); without it 28-29 fps. Their [issue 11](https://github.com/SandBar-developer/VIctory-SandBar/issues/11) reports the mirror also freezes faces. The other memory-model parts stay on: switching them off too broke a cutscene. |
+| `VICTORY_D3D12_BACKGROUND=0` by default | The driver does no shader work in the background. In our other tree this stopped graphics-card losses on this PC. |
+| 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`) | Guards against a stack overflow in NVIDIA's compiler (idea from ProjectLeonida/mandy#2929). |
+| Upstream pull requests [13](https://github.com/SandBar-developer/VIctory-SandBar/pull/13) (pwu2775-dev) and [14](https://github.com/SandBar-developer/VIctory-SandBar/pull/14) (Kilvoctu) | Heap-group size alignment; a failing test fixture. |
+
+## Measured
+
+RTX 4060 Ti 8 GB, driver 621.40, Ryzen 5 7600X, 32 GB, Windows 11 25H2, resizable BAR on; Series S, DLSS off.
+
+| Scene | This fork | SandBar's defaults |
+|---|---|---|
+| Opening cutscenes (average) | 31-34 fps | 27.2 fps |
+| Prison cell | 28-29 fps | 12-13 fps |
+
+Two 10-minute opening runs and a cell run had no card loss. One PC and a few runs: your numbers will differ. Not tested yet: long play sessions and DLSS. `--set VICTORY_POOL_MIRROR=1277` restores the original behaviour. Details: [NVIDIA-8GB.md](NVIDIA-8GB.md).
+
+The original SandBar README follows.
+
+---
 
 # VIctory-SandBar
 
