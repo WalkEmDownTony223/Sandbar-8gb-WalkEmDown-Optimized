@@ -176,10 +176,7 @@ const SETTINGS: &[(&str, &str)] = &[
     // (the heaps' sweep 0.6 s a frame, the card 1.9 s): fixed one at a time.
     // The title's write-combined 185 MiB front in the card's memory, its
     // CPU's stores the upload (crate victory-gpu, cardpool.rs):
-    // 8 GB NVIDIA cards: the memory model (card pools, pool mirror, arena uploads, land in
-    // place) made the prison cell 12-13 frames a second on an RTX 4060 Ti 8 GB (card ~98% busy);
-    // with all four off it was 29-30 with the same picture (2026-12-02).
-    ("VICTORY_CARD_POOLS", "0"),
+    ("VICTORY_CARD_POOLS", "185:38:47"),
     // The title's stores into its descriptor heap hooked, so the heap's sync
     // reads only the records written (with the heap in the card pools' lead,
     // reading it whole cost 35 ms a frame, 1.3 with the hooks), and the
@@ -188,12 +185,16 @@ const SETTINGS: &[(&str, &str)] = &[
     // Constant buffers out of those pools copied by the card:
     ("VICTORY_CARD_FILLS", "1"),
     // The 16 GiB arena refreshed as its writers tell, not guarded or watched:
-    ("VICTORY_ARENA_UPLOAD", "0"),
+    ("VICTORY_ARENA_UPLOAD", "1"),
     // Cached GPU memory the title reads back written by the card in place:
-    ("VICTORY_LAND_IN_PLACE", "0"),
+    ("VICTORY_LAND_IN_PLACE", "2"),
     // The title's 1277 MiB pool mirrored on the card: one sweep and upload a
     // submission, shader writes landed by a compare on the card
     // (arena/mirror.rs). Some faces still load gray with it.
+    // 8 GB NVIDIA cards: the pool mirror below made the prison cell 12-13 frames a second on an
+    // RTX 4060 Ti 8 GB (card ~98% busy); off, it was 29, the opening 33.6 against 27.2, and the
+    // picture right (2026-12-02). Switching the other memory-model parts off as well broke a
+    // cutscene (speckled skin, a missing wall), so they stay on.
     ("VICTORY_POOL_MIRROR", "0"),
     // Its textures detiled from the mirror, so they see what shaders wrote
     // there; and nothing of it copied back to title memory: no scratch on the
@@ -2364,11 +2365,11 @@ VICTORY_MENU_ULTRA=1
         for (o, profile) in [(options(), "Series X"), (series_s, "Series S")] {
             let (s, _) = settings(&o, &[], Some(Path::new("x")));
             for (k, v) in [
-                ("VICTORY_CARD_POOLS", "0"),
+                ("VICTORY_CARD_POOLS", "185:38:47"),
                 ("VICTORY_HEAP_HOOKS", "1"),
                 ("VICTORY_CARD_FILLS", "1"),
-                ("VICTORY_ARENA_UPLOAD", "0"),
-                ("VICTORY_LAND_IN_PLACE", "0"),
+                ("VICTORY_ARENA_UPLOAD", "1"),
+                ("VICTORY_LAND_IN_PLACE", "2"),
                 ("VICTORY_POOL_MIRROR_TEXTURES", "1"),
                 ("VICTORY_POOL_BACK", "0"),
                 ("VICTORY_NO_GUARDS", "1"),

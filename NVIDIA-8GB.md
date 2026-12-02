@@ -1,0 +1,16 @@
+# This fork: SandBar tuned for an 8 GB NVIDIA card
+
+A fork of [SandBar-developer/VIctory-SandBar](https://github.com/SandBar-developer/VIctory-SandBar)
+(GPL-3.0, same license; all credit for the work it builds on is theirs and their sources').
+
+Changes, tested on an RTX 4060 Ti 8 GB (driver 621.40, Ryzen 5 7600X, 32 GB, Windows 11 25H2, ReBAR on), Series S,
+DLSS off:
+
+- `VICTORY_POOL_MIRROR=0` by default. With the mirror the prison cell ran at 12-13 fps (card ~98 % busy); without
+  it 29 fps, and the opening cutscenes 33.6 fps against 27.2. Their issue 11 reports the mirror also freezes faces.
+  Turning the other memory-model parts off too broke a cutscene (speckled skin, a missing wall), so they stay on.
+- `VICTORY_D3D12_BACKGROUND=0` by default (card losses on this PC without it, in our other tree).
+- 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`; idea from ProjectLeonida/mandy#2929).
+- Upstream pull requests 13 (heap-group alignment, by pwu2775-dev) and 14 (test fixture, by Kilvoctu).
+
+Small sample (one PC, a few runs). `--set VICTORY_POOL_MIRROR=1277` restores the original.
