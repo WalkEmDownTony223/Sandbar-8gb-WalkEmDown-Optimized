@@ -56,20 +56,25 @@ The last row is now the default.
 ### Black wedges at the cash store (open)
 
 The prologue's cash-store robbery waits at "Hold to aim" with the camera still, so every flash there is a fault.
-Frames with a large dark wedge beside the counter sign (one run each, 100-300 s of recording):
+Single frames with a large dark wedge beside the counter sign, in 65-300 s of recording per run:
 
-| Run | Frames with a wedge |
-|---|---|
-| Haze correction on (0.15) | 110 of 4,871 |
-| Haze correction on, nearly no thinning (`VICTORY_HAZE=0.999`) | 65 of 2,608 |
-| Haze correction off (`VICTORY_HAZE=1`), one run | 0 of 2,591 |
-| Haze correction on, with an attempted fix, first run | 0 of 2,334 |
-| Haze correction on, with the same attempted fix, second run | 23 of 1,105 |
+| Variant | Runs | Frames with a wedge, per run |
+|---|---|---|
+| Haze correction off (`VICTORY_HAZE=1`) | 4 | 0, 0, 0, 0 (of 880-2,591) |
+| Haze correction on (default, 0.15) | 2 | 110 of 4,871; 0 of 897 |
+| On, nearly no thinning (0.999) | 1 | 65 of 2,608 |
+| On, with an indirect flush added (does nothing at default settings) | 2 | 0 of 2,334; 23 of 1,105 |
+| On, only the texture state moves, nothing thinned (test build) | 3 | 25 of 1,092; 25 of 1,107; 20 of 876 |
+| On, plain barriers instead of the state tracker's (test build) | 3 | 2 of 1,390; 18 of 869; 1 of 1,402 |
+| On, no state moves at all (test build) | 3 | 3 of 867; 1 of 1,112; 16 of 1,414 |
 
-**Correction:** this page briefly said these wedges were fixed. They are not. The attempted change (flushing held-back
-indirect work before the haze pass) does nothing with the default settings, because nothing is held back
-(`VICTORY_INDIRECT_MERGE` is off), and it has been removed. A run can show no wedges by chance, so the single
-haze-off run does not show that the haze pass causes them either.
+What this says: the wedges show with the haze pass present and have not shown with it off. Neither the amount of
+thinning, nor the state moves alone, nor the dispatch alone explains them, and none of the test builds removed them,
+so none was kept. Rates vary a lot from run to run; one run proves little here.
+
+If the wedges bother you more than the veil in the day room, `--set VICTORY_HAZE=1` turns the correction off.
+
+**Correction:** this page briefly said these wedges were fixed by an indirect flush. They were not.
 
 ### Seen at the same time, not fixed
 
@@ -78,6 +83,8 @@ haze-off run does not show that the haze pass causes them either.
   150 s).
 - One-frame thin stretched lines at the cell window (also seen before the fix).
 - Long play not checked.
+- The game itself sometimes crashes (it writes its own crash report, which the runtime keeps from being sent).
+  Seen in several test runs, including ones from before the haze correction; the cause is not known.
 
 ## Open
 
