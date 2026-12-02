@@ -67,10 +67,12 @@ Single frames with a large dark wedge beside the counter sign, in 65-300 s of re
 | On, only the texture state moves, nothing thinned (test build) | 3 | 25 of 1,092; 25 of 1,107; 20 of 876 |
 | On, plain barriers instead of the state tracker's (test build) | 3 | 2 of 1,390; 18 of 869; 1 of 1,402 |
 | On, no state moves at all (test build) | 3 | 3 of 867; 1 of 1,112; 16 of 1,414 |
+| On, only the textures looked up, nothing recorded (test build) | 2 | 0 of 1,322; 1 of 1,356 |
 
 What this says: the wedges show with the haze pass present and have not shown with it off. Neither the amount of
-thinning, nor the state moves alone, nor the dispatch alone explains them, and none of the test builds removed them,
-so none was kept. Rates vary a lot from run to run; one run proves little here.
+thinning, nor the state moves alone, nor the dispatch alone explains them. Looking the textures up without recording
+anything nearly removes them, so it is the recording at that point in the frame that brings them out, whichever part
+is recorded. None of the test builds is a fix, so none was kept. Rates vary a lot from run to run; one run proves little here.
 
 If the wedges bother you more than the veil in the day room, `--set VICTORY_HAZE=1` turns the correction off.
 
@@ -84,7 +86,8 @@ If the wedges bother you more than the veil in the day room, `--set VICTORY_HAZE
 - One-frame thin stretched lines at the cell window (also seen before the fix).
 - Long play not checked.
 - The game itself sometimes crashes (it writes its own crash report, which the runtime keeps from being sent).
-  Seen in several test runs, including ones from before the haze correction; the cause is not known.
+  Seen in several test runs, including ones from before the haze correction; the cause is not known. The three
+  crash dumps looked at are the same stop: `+0xa1fa8e` (see [crash-addresses.md](crash-addresses.md)).
 
 ## Open
 
