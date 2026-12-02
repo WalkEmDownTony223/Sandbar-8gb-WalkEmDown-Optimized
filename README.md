@@ -20,6 +20,11 @@ RTX 4060 Ti 8 GB, driver 621.40, Ryzen 5 7600X, 32 GB, Windows 11 25H2, resizabl
 | Opening cutscenes (average) | 31-34 fps | 27.2 fps |
 | Prison cell | 28-29 fps | 12-13 fps |
 
+**Held at 30** (`--fps 30`, opening cutscenes, five 450 s runs): average 27.9-29.0 fps; about 60-75 % of 5-second
+stretches at 29 fps or more. The dips come in heavy shots (4,000-5,000 draws) where the processor's copy work is the
+limit. `VICTORY_SUBMIT_FRAMES=1` or `3`, `VICTORY_LAND_IN_PLACE=0` and smaller texture budgets made no measurable
+difference.
+
 Two 10-minute opening runs and a cell run had no card loss. One PC and a few runs: your numbers will differ. Not tested yet: long play sessions and DLSS. `--set VICTORY_POOL_MIRROR=1277` restores the original behaviour. Details: [NVIDIA-8GB.md](NVIDIA-8GB.md).
 
 The original SandBar README follows.
