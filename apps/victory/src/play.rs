@@ -53,6 +53,9 @@ const FSR_FILES: [&str; 2] = ["amd_fidelityfx_loader_dx12.dll", "amd_fidelityfx_
 /// The settings the title is started with (`scripts\play-nvidia.ps1` has
 /// the same, with what each is for).
 const SETTINGS: &[(&str, &str)] = &[
+    // 8 GB NVIDIA cards (RTX 4060 Ti, driver 621.40): without this, release runs of the opening
+    // cutscenes lost the card at about 270 s (9 of 11); with it 6 of 6 lasted the full run.
+    ("VICTORY_D3D12_BACKGROUND", "0"),
     // Submission and copy machinery
     ("VICTORY_THIN", "1"),
     ("VICTORY_JOIN_PARTS", "8"),
@@ -173,7 +176,10 @@ const SETTINGS: &[(&str, &str)] = &[
     // (the heaps' sweep 0.6 s a frame, the card 1.9 s): fixed one at a time.
     // The title's write-combined 185 MiB front in the card's memory, its
     // CPU's stores the upload (crate victory-gpu, cardpool.rs):
-    ("VICTORY_CARD_POOLS", "185:38:47"),
+    // 8 GB NVIDIA cards: the memory model (card pools, pool mirror, arena uploads, land in
+    // place) made the prison cell 12-13 frames a second on an RTX 4060 Ti 8 GB (card ~98% busy);
+    // with all four off it was 29-30 with the same picture (2026-12-02).
+    ("VICTORY_CARD_POOLS", "0"),
     // The title's stores into its descriptor heap hooked, so the heap's sync
     // reads only the records written (with the heap in the card pools' lead,
     // reading it whole cost 35 ms a frame, 1.3 with the hooks), and the
@@ -182,13 +188,13 @@ const SETTINGS: &[(&str, &str)] = &[
     // Constant buffers out of those pools copied by the card:
     ("VICTORY_CARD_FILLS", "1"),
     // The 16 GiB arena refreshed as its writers tell, not guarded or watched:
-    ("VICTORY_ARENA_UPLOAD", "1"),
+    ("VICTORY_ARENA_UPLOAD", "0"),
     // Cached GPU memory the title reads back written by the card in place:
-    ("VICTORY_LAND_IN_PLACE", "2"),
+    ("VICTORY_LAND_IN_PLACE", "0"),
     // The title's 1277 MiB pool mirrored on the card: one sweep and upload a
     // submission, shader writes landed by a compare on the card
     // (arena/mirror.rs). Some faces still load gray with it.
-    ("VICTORY_POOL_MIRROR", "1277"),
+    ("VICTORY_POOL_MIRROR", "0"),
     // Its textures detiled from the mirror, so they see what shaders wrote
     // there; and nothing of it copied back to title memory: no scratch on the
     // card (~435 MB freed), no compare pass, no landing. The title's CPU
@@ -2358,11 +2364,11 @@ VICTORY_MENU_ULTRA=1
         for (o, profile) in [(options(), "Series X"), (series_s, "Series S")] {
             let (s, _) = settings(&o, &[], Some(Path::new("x")));
             for (k, v) in [
-                ("VICTORY_CARD_POOLS", "185:38:47"),
+                ("VICTORY_CARD_POOLS", "0"),
                 ("VICTORY_HEAP_HOOKS", "1"),
                 ("VICTORY_CARD_FILLS", "1"),
-                ("VICTORY_ARENA_UPLOAD", "1"),
-                ("VICTORY_LAND_IN_PLACE", "2"),
+                ("VICTORY_ARENA_UPLOAD", "0"),
+                ("VICTORY_LAND_IN_PLACE", "0"),
                 ("VICTORY_POOL_MIRROR_TEXTURES", "1"),
                 ("VICTORY_POOL_BACK", "0"),
                 ("VICTORY_NO_GUARDS", "1"),
@@ -2410,7 +2416,7 @@ VICTORY_MENU_ULTRA=1
         assert_eq!(get(&s, "VICTORY_MENU_S_RES").as_deref(), Some("626"));
         assert_eq!(get(&s, "VICTORY_DLSS_MODE").as_deref(), Some("balanced"));
         // the Series S profile's pool size for the mirror
-        assert_eq!(get(&s, "VICTORY_POOL_MIRROR").as_deref(), Some("1277"));
+        assert_eq!(get(&s, "VICTORY_POOL_MIRROR").as_deref(), Some("0"));
         // 540 with DLSS: its performance mode, whatever the DLSS line held
         let (s, _) = settings(&options(), &s_menu("VICTORY_MENU_DLSS=quality\r\nVICTORY_MENU_S_RES=540\r\n"), Some(Path::new("x")));
         assert_eq!(get(&s, "VICTORY_DLSS_MODE").as_deref(), Some("performance"));

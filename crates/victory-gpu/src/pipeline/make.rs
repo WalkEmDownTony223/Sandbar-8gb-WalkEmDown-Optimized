@@ -2170,6 +2170,11 @@ fn workers() -> bool {
             let asked_only = i >= workers + screens;
             let spawned = std::thread::Builder::new()
                 .name(format!("victory-pipelines-{i}"))
+                // The NVIDIA compiler (nvgpucomp64.dll) can overflow the default 2 MiB stack on long
+                // compiles (ProjectLeonida/mandy#2929): 64 MiB, only reserved (`VICTORY_PIPELINE_STACK_MIB`).
+                .stack_size(
+                    std::env::var("VICTORY_PIPELINE_STACK_MIB").ok().and_then(|v| v.trim().parse::<usize>().ok()).unwrap_or(64).clamp(2, 256) << 20,
+                )
                 .spawn(move || {
                     use windows_sys::Win32::System::Threading::{
                         GetCurrentThread, GetCurrentThreadId, SetThreadPriority, THREAD_PRIORITY_NORMAL,
