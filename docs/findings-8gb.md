@@ -72,8 +72,9 @@ the detector counts), 28.9 fps.
 
 ### Seen at the same time, not fixed
 
-- At the cash store the sunlit surfaces are blown out to white in every frame but the rare single one. The haze
-  correction does not change it. Whether the real game looks like this is not known.
+- At the cash store the sunlit surfaces glow white. Public console footage of the same moment shows the same, so
+  this is the game's own look. The fault there is the rare single frame drawn without the glare (about one in
+  150 s).
 - One-frame thin stretched lines at the cell window (also seen before the fix).
 - Long play not checked.
 
