@@ -53,22 +53,23 @@ large differences mean anything.
 
 The last row is now the default.
 
-### Black wedges made by our own haze port (fixed 2026-12-02)
+### Black wedges at the cash store (open)
 
 The prologue's cash-store robbery waits at "Hold to aim" with the camera still, so every flash there is a fault.
-Frames with a large dark wedge beside the counter sign (one run each, 150-300 s of recording):
+Frames with a large dark wedge beside the counter sign (one run each, 100-300 s of recording):
 
-| Build | Frames with a wedge |
+| Run | Frames with a wedge |
 |---|---|
 | Haze correction on (0.15) | 110 of 4,871 |
 | Haze correction on, nearly no thinning (`VICTORY_HAZE=0.999`) | 65 of 2,608 |
-| Haze correction off (`VICTORY_HAZE=1`) | 0 of 2,591 |
-| Haze correction on, with the fix | 0 of 2,334 |
+| Haze correction off (`VICTORY_HAZE=1`), one run | 0 of 2,591 |
+| Haze correction on, with an attempted fix, first run | 0 of 2,334 |
+| Haze correction on, with the same attempted fix, second run | 23 of 1,105 |
 
-So the pass itself caused them, not the light it removed. It was recorded while an indirect execution was still
-held back, which then ran with the pass's root signature and pipeline bound. It now records that execution first.
-A recorded prison walk after the fix showed no clear change either way (it ended in a spot with people moving, which
-the detector counts), 28.9 fps.
+**Correction:** this page briefly said these wedges were fixed. They are not. The attempted change (flushing held-back
+indirect work before the haze pass) does nothing with the default settings, because nothing is held back
+(`VICTORY_INDIRECT_MERGE` is off), and it has been removed. A run can show no wedges by chance, so the single
+haze-off run does not show that the haze pass causes them either.
 
 ### Seen at the same time, not fixed
 
