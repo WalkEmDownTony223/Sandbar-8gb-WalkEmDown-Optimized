@@ -19,6 +19,10 @@ RTX 4060 Ti 8 GB, driver 621.40, Ryzen 5 7600X, 32 GB, Windows 11 25H2, resizabl
 |---|---|---|
 | Opening cutscenes (average) | 31-34 fps | 27.2 fps |
 | Prison cell | 28-29 fps | 12-13 fps |
+| Opening, held at 30 (`--fps 30`) | 27.9-29.0 fps | not measured |
+
+For comparison, our earlier tree: 23-24 fps in the opening, about 27 in the cell. Everything tried, including what
+did not help: [docs/findings-8gb.md](docs/findings-8gb.md).
 
 **Held at 30** (`--fps 30`, opening cutscenes, five 450 s runs): average 27.9-29.0 fps; about 60-75 % of 5-second
 stretches at 29 fps or more. The dips come in heavy shots (4,000-5,000 draws) where the processor's copy work is the
