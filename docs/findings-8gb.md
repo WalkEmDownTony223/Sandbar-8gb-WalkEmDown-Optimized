@@ -89,6 +89,25 @@ If the wedges bother you more than the veil in the day room, `--set VICTORY_HAZE
   Seen in several test runs, including ones from before the haze correction; the cause is not known. The three
   crash dumps looked at are the same stop: `+0xa1fa8e` (see [crash-addresses.md](crash-addresses.md)).
 
+## The boat checkpoint (2026-12-02)
+
+First runs of the "Follow the plane" boat scene on this fork: the cutscene, then scripted driving,
+with the game capped at 30 fps. Averages of the one-second frame-rate lines in each part; the
+drives take different paths, so runs differ by several fps on their own.
+
+| Settings | Cutscene | Driving | Parked at the dock |
+|---|---|---|---|
+| Defaults (three runs; cutscene also from a fourth) | 26.9-28.2 | 25.0 / 28.9 / 25.3 | 24.9 / 29.8 / 26.6 |
+| Memory-model parts on (two runs) | 27.5 / 28.0 | 25.1 / 24.2 | 30.1 / 23.2 |
+
+"Parts on" is card pools, heap hooks, card fills, land-in-place, no-guards, heap pass at submit and
+two frames ahead; the pool mirror stayed off. They gave no gain in frame rate, so they stay off.
+
+With the defaults the water, boat and characters looked right in sampled screenshots, and no black
+flash was found in the recordings (the detector's three hits showed no fault when looked at). One of the two
+runs with the parts on showed a large black patch flashing for single frames beside the boat among
+the mangroves. No default run stopped at that spot, so whether the parts cause it is not known.
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.
