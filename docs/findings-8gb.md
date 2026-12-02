@@ -51,7 +51,31 @@ large differences mean anything.
 | Arena upload off / card pools off | broke characters and walls / partial |
 | Memory model off except arena upload, one frame ahead | 38-42 events, all small (max 61 blocks), 28 fps |
 
-The last row is now the default. Counselor scene and long play not checked yet.
+The last row is now the default.
+
+### Black wedges made by our own haze port (fixed 2026-12-02)
+
+The prologue's cash-store robbery waits at "Hold to aim" with the camera still, so every flash there is a fault.
+Frames with a large dark wedge beside the counter sign (one run each, 150-300 s of recording):
+
+| Build | Frames with a wedge |
+|---|---|
+| Haze correction on (0.15) | 110 of 4,871 |
+| Haze correction on, nearly no thinning (`VICTORY_HAZE=0.999`) | 65 of 2,608 |
+| Haze correction off (`VICTORY_HAZE=1`) | 0 of 2,591 |
+| Haze correction on, with the fix | 0 of 2,334 |
+
+So the pass itself caused them, not the light it removed. It was recorded while an indirect execution was still
+held back, which then ran with the pass's root signature and pipeline bound. It now records that execution first.
+A recorded prison walk after the fix showed no clear change either way (it ended in a spot with people moving, which
+the detector counts), 28.9 fps.
+
+### Seen at the same time, not fixed
+
+- At the cash store the sunlit surfaces are blown out to white in every frame but the rare single one. The haze
+  correction does not change it. Whether the real game looks like this is not known.
+- One-frame thin stretched lines at the cell window (also seen before the fix).
+- Long play not checked.
 
 ## Open
 

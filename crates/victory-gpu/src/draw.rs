@@ -5246,6 +5246,10 @@ impl State {
         if fog.heap != self.heaps[0] {
             return;
         }
+        // An indirect execution held back is recorded first: recorded after
+        // this pass it would run with the pass's root signature and pipeline
+        // (the likely source of one-frame black wedges at a standing view).
+        unsettle_indirect(list);
         crate::list::ensure_state(list, fog.texture as This, UNORDERED_ACCESS);
         let read = if ahead_before & COMPUTE_READ != 0 { ahead_before } else { COMPUTE_READ };
         crate::list::ensure_state(list, fog.ahead_texture as This, read);

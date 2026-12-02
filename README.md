@@ -8,6 +8,7 @@
 |---|---|
 | Memory-model parts off by default: card pools, heap hooks, card fills, land-in-place, no-guards, heap pass at submit; one frame ahead only (`VICTORY_SUBMIT_FRAMES=1`) | Recorded prison walks showed one-frame black wedges, missing walls and gates with them on; off, only small flickers. Upload-by-notice stays on (off, characters broke). |
 | Haze fix `VICTORY_HAZE=0.15` (ported from our 8 GB tree) | Removes the brown veil in fogged rooms; the sky keeps its light. |
+| Haze pass records any held-back indirect command first | Without this our haze port made black wedges flash for one frame: 110 of 4,871 frames of a standing view at the cash store, 0 of 2,334 after the fix (one run each). |
 | `VICTORY_POOL_MIRROR=0` by default | With the mirror the prison cell ran at 12-13 fps (card about 98 % busy); without it 28-29 fps. Their [issue 11](https://github.com/SandBar-developer/VIctory-SandBar/issues/11) reports the mirror also freezes faces. (See the first row for the other memory-model parts.) |
 | `VICTORY_D3D12_BACKGROUND=0` by default | The driver does no shader work in the background. In our other tree this stopped graphics-card losses on this PC. |
 | 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`) | Guards against a stack overflow in NVIDIA's compiler (idea from ProjectLeonida/mandy#2929). |
