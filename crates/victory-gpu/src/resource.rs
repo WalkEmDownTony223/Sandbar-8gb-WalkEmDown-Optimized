@@ -2615,6 +2615,19 @@ fn dynamic_texture_cap(memory: Option<[u64; 4]>) -> Option<u64> {
     Some(budget.saturating_sub(keep).saturating_sub(others))
 }
 
+fn cap_free_parts() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_CAP_FREE_PARTS").is_none_or(|v| v != "0"))
+}
+
+/// Whether a first upload of `reserve` bytes goes past the dynamic cap: the
+/// textures' `total` would pass `cap` and no free part of a texture block
+/// (`free_part`, the widest; asked only then) holds it.
+#[cfg(any(windows, test))]
+fn past_texture_cap(total: u64, reserve: u64, cap: u64, free_part: impl FnOnce() -> u64) -> bool {
+    total.saturating_add(reserve) > cap && reserve > free_part()
+}
+
 fn first_upload_allowance_mb() -> u64 {
     static ALLOWANCE_MB: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
     *ALLOWANCE_MB.get_or_init(|| {
@@ -2662,7 +2675,14 @@ pub(crate) fn room_for_first_upload(memory: Option<[u64; 4]>, reserve: u64) -> b
     // the scene instead of a fixed byte count.
     if let Some(cap) = dynamic_texture_cap(memory) {
         let total = HOST_TEXTURES[1].load(std::sync::atomic::Ordering::Relaxed);
-        if total.saturating_add(reserve) > cap {
+        // The cap counts the free parts of texture blocks against textures
+        // (they are in `used` and are no texture's), so it refuses uploads
+        // that would take no more of the card. One that fits a free part
+        // that exists now is let by (`VICTORY_CAP_FREE_PARTS=0`: not).
+        let free_part = || {
+            if cap_free_parts() && crate::pool::texture_room() >= reserve { crate::pool::texture_widest_free() } else { 0 }
+        };
+        if past_texture_cap(total, reserve, cap, free_part) {
             FIRST_UPLOAD_REASONS[FirstUpload::ExplicitBudget as usize]
                 .fetch_add(1, std::sync::atomic::Ordering::Relaxed);
             return false;
@@ -6334,6 +6354,17 @@ pub(crate) fn test_buffer(width: u64) -> This {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn a_first_upload_that_fits_a_free_part_is_not_past_the_texture_cap() {
+        const MB: u64 = 1 << 20;
+        // The card of a boat run (2026-12-02): textures 2,261 MB, the cap
+        // below them, 16 MiB parts free.
+        assert!(super::past_texture_cap(2261 * MB, MB, 1975 * MB, || 0));
+        assert!(!super::past_texture_cap(2261 * MB, MB, 1975 * MB, || 4 * MB));
+        assert!(super::past_texture_cap(2261 * MB, 8 * MB, 1975 * MB, || 4 * MB));
+        assert!(!super::past_texture_cap(100 * MB, MB, 1975 * MB, || panic!("not asked under the cap")));
+    }
+
     use super::*;
     use crate::object::slot;
 
