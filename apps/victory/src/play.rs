@@ -137,11 +137,12 @@ const SETTINGS: &[(&str, &str)] = &[
     ("VICTORY_NAN_SCRUB", "1"),
     // Pixel programs keep the console's early depth test
     ("VICTORY_EARLY_DEPTH", "1"),
-    // The three reflection programs refused on 32 lanes (two temporal resolves and the
-    // screen-space ray pre-pass, their dispatches dropped every frame) run folded with LDS in
-    // order across the lanes: no specks or grey wash, the lighting better, and no cost
-    // (2026-12-02, RTX 3080, Series S: 27.1 against 26.2 fps in the same scene)
-    ("VICTORY_EXACT64", "1"),
+    // Off here: upstream runs the programs otherwise refused on 32 lanes (VICTORY_EXACT64=1;
+    // 19 in the title's shader file, 3 of them in pipelines recorded here). On this fork it
+    // made eyeglasses and a pale object glow white in the prologue's interrogation (two of two
+    // runs, RTX 4060 Ti, 2026-12-02; gone with 0, and with VICTORY_AMBIENT_SPECULAR=1, one run
+    // each). `--set VICTORY_EXACT64=1` runs them.
+    ("VICTORY_EXACT64", "0"),
     // No pass is left out (VICTORY_LEAVE_OUT unset). The decal heap's
     // defragmentation (02384a60fda6f2d0, once 11.85 ms of the card a frame on
     // 64-lane waves spun on 32 lanes) is ~26 us a dispatch now; the heat haze
