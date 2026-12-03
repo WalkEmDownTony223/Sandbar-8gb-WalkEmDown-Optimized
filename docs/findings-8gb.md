@@ -157,6 +157,17 @@ and no Windows event. It did not happen again in later scripted drives, includin
 mouse and keyboard input, so the cause is unknown. The title's exit calls and the mouse hooks now
 write a line and flush the log before ending the process, so a repeat should leave a trace.
 
+## Shader signature names (2026-12-03)
+
+Ported from ProjectLeonida/mandy (6641b9945). The shader container we write now gives every input and
+output element its own copy of its name in the validation table, instead of sharing one copy between
+elements with the same name. The newer DirectX validator rejects the shared form for some barycentric
+pixel programs. The shader tests pass with that validator (549 passed, 14 ignored) and the new test
+for the name table is included.
+
+Checked in game: one prison cell run, 30.0 fps median, no crash; the same 3 recorded pipelines have no
+host pipeline as before. No visible change or frame rate change is claimed.
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.
