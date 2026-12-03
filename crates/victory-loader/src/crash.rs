@@ -31,15 +31,18 @@ const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
 /// Frames listed per report.
 pub(crate) const MAX_FRAMES: usize = 40;
 
-/// Memory saved to files when a crash is reported: (address, length, file).
+/// Memory saved to files when a crash is reported: (address, length, whether
+/// the address holds a pointer to follow first, file).
 #[cfg(feature = "diagnostics")]
-static SAVE: std::sync::OnceLock<Vec<(usize, usize, std::path::PathBuf)>> =
+static SAVE: std::sync::OnceLock<Vec<(usize, usize, bool, std::path::PathBuf)>> =
     std::sync::OnceLock::new();
 
-/// Debugging aid: on a reported crash, also write each `[address, address
-/// + len)` (readable title memory, e.g. an engine table) to its file.
+/// Debugging aid: on a reported crash, also write each range of `len` bytes at
+/// `address` (readable title memory, e.g. an engine table) to its file. With
+/// `follow`, the range starts where the pointer stored at `address` points
+/// (a table on the heap).
 #[cfg(feature = "diagnostics")]
-pub fn save_on_crash(ranges: Vec<(usize, usize, std::path::PathBuf)>) {
+pub fn save_on_crash(ranges: Vec<(usize, usize, bool, std::path::PathBuf)>) {
     let _ = SAVE.set(ranges);
 }
 
@@ -127,6 +130,10 @@ pub fn report_crashes() {
         unsafe { report_unhandled(info) };
         EXCEPTION_CONTINUE_SEARCH
     }
+    KEEP_BAD_TRANSFORM_FAULT.store(
+        std::env::var("VICTORY_SKIP_BAD_TRANSFORM").is_ok_and(|v| v.trim() == "0"),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     // SAFETY: registers handlers that only read the exception they are
     // given; the title's own filter, once it sets one, takes the place of
     // ours and calls `report_unhandled` first.
@@ -478,6 +485,74 @@ unsafe fn sse4a(code: *const u8, xmm: &mut [M128A; 16]) -> Option<usize> {
     Some(len)
 }
 
+/// The title's (Series 1.0.2.1, `+0xa1fa8e`) draw of an item that takes two
+/// transforms from a table: `mov rax, gs:[0x58]`, then four of the loads.
+const TRANSFORM_PROLOGUE: [u8; 9] = [0x65, 0x48, 0x8b, 0x04, 0x25, 0x58, 0, 0, 0];
+const TRANSFORM_LOADS: [u8; 20] = [
+    0xc5, 0xfa, 0x10, 0x4e, 0x30, // vmovss xmm1, [rsi+0x30]
+    0xc5, 0xfa, 0x10, 0x56, 0x3c, // vmovss xmm2, [rsi+0x3c]
+    0xc5, 0xfa, 0x10, 0x5e, 0x34, // vmovss xmm3, [rsi+0x34]
+    0xc5, 0xfa, 0x10, 0x66, 0x38, // vmovss xmm4, [rsi+0x38]
+];
+
+/// What the title reads instead of a transform that is not there: all zero, so
+/// the item's triangles have no area and nothing of it is drawn.
+#[repr(align(256))]
+struct NoTransform([u8; 256]);
+static NO_TRANSFORM: NoTransform = NoTransform([0; 256]);
+
+static KEEP_BAD_TRANSFORM_FAULT: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// Whether `code` is that load: what stands before the loads is the title's
+/// `mov rax, gs:[0x58]`, or the call to a thunk that [`crate::tls`] puts in
+/// its place (`call; nop4`) when the image is mapped as a DLL.
+fn loads_transforms(code: &[u8; TRANSFORM_PROLOGUE.len() + TRANSFORM_LOADS.len()]) -> bool {
+    let (before, loads) = code.split_at(TRANSFORM_PROLOGUE.len());
+    let redirected = before[0] == 0xE8 && before[5..] == [0x0F, 0x1F, 0x40, 0x00];
+    (before == TRANSFORM_PROLOGUE || redirected) && loads == TRANSFORM_LOADS
+}
+
+/// The title's `+0xa1fa8e` stop: the index of an item's transforms is garbage
+/// (what writes it is not known), and the load faults. The item is given
+/// zeroed transforms and the title goes on, one item not drawn for that frame.
+/// `VICTORY_SKIP_BAD_TRANSFORM=0` leaves the fault to end the title.
+///
+/// # Safety
+/// `info` comes from the system, for an exception being dispatched.
+unsafe fn skip_bad_transform(info: *mut EXCEPTION_POINTERS) -> bool {
+    // SAFETY: the system passes valid exception pointers.
+    let (record, context) = unsafe { (&*(*info).ExceptionRecord, &mut *(*info).ContextRecord) };
+    if record.ExceptionCode != EXCEPTION_ACCESS_VIOLATION
+        || record.NumberParameters < 2
+        || record.ExceptionInformation[0] != 0
+        || record.ExceptionInformation[1] as u64 != context.Rsi.wrapping_add(0x30)
+        || KEEP_BAD_TRANSFORM_FAULT.load(std::sync::atomic::Ordering::Relaxed)
+    {
+        return false;
+    }
+    let mut code = [0u8; TRANSFORM_PROLOGUE.len() + TRANSFORM_LOADS.len()];
+    if !read_memory(context.Rip.wrapping_sub(TRANSFORM_PROLOGUE.len() as u64), &mut code) || !loads_transforms(&code)
+    {
+        return false;
+    }
+    static SKIPPED: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let skipped = SKIPPED.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
+    if skipped.is_power_of_two() {
+        let text = format!(
+            "VIctory: a draw item's transforms are not there (read {:#x}, item {:#x}): drawn with none instead of stopping ({skipped} so far; VICTORY_SKIP_BAD_TRANSFORM=0 stops as before)\n",
+            record.ExceptionInformation[1], context.R15
+        );
+        eprint!("{text}");
+        append_to_log(&text);
+    }
+    #[cfg(feature = "diagnostics")]
+    if skipped == 1 {
+        save_memory();
+    }
+    context.Rsi = NO_TRANSFORM.0.as_ptr() as u64;
+    true
+}
+
 unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i32 {
     // an instruction of the console's CPU this one lacks: emulated, the title goes on
     // SAFETY: the system passes valid exception pointers.
@@ -490,6 +565,10 @@ unsafe extern "system" fn handler(info: *mut EXCEPTION_POINTERS) -> i32 {
     }
     // SAFETY: the system passes valid exception pointers.
     if unsafe { emulate_amd_only(info) } {
+        return -1; // EXCEPTION_CONTINUE_EXECUTION
+    }
+    // SAFETY: as above.
+    if unsafe { skip_bad_transform(info) } {
         return -1; // EXCEPTION_CONTINUE_EXECUTION
     }
     // SAFETY: as above.
@@ -683,12 +762,36 @@ unsafe fn report(what: &str, info: *const EXCEPTION_POINTERS, to_file: bool) {
         append_to_log(&text);
     }
     #[cfg(feature = "diagnostics")]
-    for (address, len, file) in SAVE.get().into_iter().flatten() {
-        // SAFETY: the caller of `save_on_crash` named readable memory.
-        let bytes = unsafe { std::slice::from_raw_parts(*address as *const u8, *len) };
-        let saved = std::fs::write(file, bytes);
+    save_memory();
+}
+
+/// Writes the ranges given to [`save_on_crash`] to their files.
+#[cfg(feature = "diagnostics")]
+fn save_memory() {
+    for (address, len, follow, file) in SAVE.get().into_iter().flatten() {
+        let mut from = *address as u64;
+        if *follow {
+            let mut pointer = [0u8; 8];
+            if !read_memory(from, &mut pointer) {
+                eprintln!("  not saved: no pointer to read at {address:#x}");
+                continue;
+            }
+            from = u64::from_le_bytes(pointer);
+        }
+        // Page by page, up to the first page that cannot be read.
+        let mut bytes = Vec::new();
+        while bytes.len() < *len {
+            let at = from.wrapping_add(bytes.len() as u64);
+            let mut page = vec![0u8; (0x1000 - (at & 0xfff) as usize).min(*len - bytes.len())];
+            if !read_memory(at, &mut page) {
+                break;
+            }
+            bytes.extend_from_slice(&page);
+        }
+        let saved = std::fs::write(file, &bytes);
         eprintln!(
-            "  saved {address:#x}+{len:#x} to {} ({saved:?})",
+            "  saved {from:#x}+{:#x} to {} ({saved:?})",
+            bytes.len(),
             file.display()
         );
     }
@@ -1684,6 +1787,49 @@ mod tests {
             assert!(instruction_bytes(guard as usize).is_none());
             VirtualFree(page.cast(), 0, MEM_RELEASE);
         }
+    }
+
+    #[test]
+    fn a_transform_that_is_not_there_is_read_as_zero() {
+        use windows_sys::Win32::System::Memory::{
+            MEM_COMMIT, MEM_RELEASE, MEM_RESERVE, PAGE_EXECUTE_READWRITE, VirtualAlloc, VirtualFree,
+        };
+        // f(rsi) -> u32: the title's instructions, then the first value loaded.
+        let mut code = vec![0x56, 0x48, 0x89, 0xce]; // push rsi; mov rsi, rcx
+        code.extend_from_slice(&TRANSFORM_PROLOGUE);
+        code.extend_from_slice(&TRANSFORM_LOADS);
+        code.extend_from_slice(&[0xc5, 0xf9, 0x7e, 0xc8, 0x5e, 0xc3]); // vmovd eax, xmm1; pop rsi; ret
+        let mut transform = [0u32; 64];
+        transform[0x30 / 4] = 7;
+        report_crashes();
+        // SAFETY: a fresh page of ours holding the function above, which reads
+        // 0x30..0x3c of what it is given and keeps the callee-saved registers.
+        unsafe {
+            let page = VirtualAlloc(std::ptr::null(), 0x1000, MEM_RESERVE | MEM_COMMIT, PAGE_EXECUTE_READWRITE)
+                .cast::<u8>();
+            assert!(!page.is_null());
+            page.copy_from_nonoverlapping(code.as_ptr(), code.len());
+            let f: extern "system" fn(u64) -> u32 = std::mem::transmute(page);
+            assert_eq!(f(transform.as_ptr() as u64), 7);
+            // Nothing is mapped at 0x82_f0b4_e1f0: the load faults, and is done
+            // again from the zeroed stand-in.
+            assert_eq!(f(0x82_f0b4_e1f0), 0);
+            VirtualFree(page.cast(), 0, MEM_RELEASE);
+        }
+    }
+
+    #[test]
+    fn the_transform_load_is_known_as_the_loader_leaves_it() {
+        let mut code = [0u8; TRANSFORM_PROLOGUE.len() + TRANSFORM_LOADS.len()];
+        code[..TRANSFORM_PROLOGUE.len()].copy_from_slice(&TRANSFORM_PROLOGUE);
+        code[TRANSFORM_PROLOGUE.len()..].copy_from_slice(&TRANSFORM_LOADS);
+        assert!(loads_transforms(&code));
+        // The loader's own rewrite of the first instruction.
+        assert_eq!(crate::tls::patch(&mut code, 0x1_4000_0000, 0x1_4100_0000), 1);
+        assert_eq!(code[0], 0xE8);
+        assert!(loads_transforms(&code));
+        code[TRANSFORM_PROLOGUE.len() + 4] ^= 1;
+        assert!(!loads_transforms(&code));
     }
 
     #[test]

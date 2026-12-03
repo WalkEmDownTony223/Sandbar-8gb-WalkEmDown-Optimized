@@ -4886,6 +4886,8 @@ fn under_wide() -> bool {
 /// shortcut: a piece with very many runs has them joined over small gaps,
 /// where the old race is left.
 fn put_changed(at: usize, title: &[u8], merged: &[u8]) -> usize {
+    #[cfg(feature = "diagnostics")]
+    crate::land::watched::writes("write-back", at, title, merged);
     // A size answered at the builder's call stays: the builder's own store
     // lands frames later (`crate::dxr`).
     let kept = crate::dxr::keep_answers(at, title, merged);

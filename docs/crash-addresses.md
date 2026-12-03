@@ -33,6 +33,19 @@ that.
   `0x147c177c0`, and takes the index from that entry's field at `+0x58`. So the bad value is in that entry
   (or the array pointer), not in the draw item. The dumps do not hold the array. One of the eight was a run
   with `VICTORY_VRAM_BUDGET_MB=6144`; the others were without it.
+- **The array, saved at two later stops (2026-12-03):** part of it is overwritten by something else, records that
+  read as floating-point positions and packed normals. One time about 1.6 KB over six entries, one time five other
+  entries. Where that foreign data is unchanged, the entries' own bytes still show through, as they would if only
+  changed bytes had been written over them. This runtime copies shader results back into title memory that way, so a
+  late copy-back into reused memory is a suspect. It is **not proven**: the writer has not been caught. The array
+  is rebuilt every frame in memory that shaders also write, so writes near it are normal.
+- **Survived since 2026-12-03:** when this load faults, it is done again from 256 bytes of zeros, so that one draw
+  item gets no transforms and the game goes on (the log says `a draw item's transforms are not there`;
+  `VICTORY_SKIP_BAD_TRANSFORM=0` stops as before). The overwrite itself is not fixed: other fields of the damaged
+  entries are damaged too and may show or stop something else.
+- **How it was checked:** a test run had the field at `+0x58` overwritten from outside with a bad index, as in the
+  dumps. The guard fired 128 times, the run lasted its full 200 seconds and the picture was intact afterwards. A
+  stop that happens by itself has not yet been seen with the working guard (20 runs of the same save had none).
 
 ## `+0x2219650`: Series S with DLAA
 

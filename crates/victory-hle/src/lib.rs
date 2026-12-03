@@ -36,6 +36,8 @@ mod image_watch;
 pub use victory_gpu::frame::decline_coupled_interval;
 #[cfg(all(windows, feature = "diagnostics"))]
 pub use victory_gpu::frame_phase;
+#[cfg(feature = "diagnostics")]
+pub use victory_gpu::watch_write_backs;
 pub use victory_gpu::memory_model;
 pub use victory_gpu::frames_begun;
 #[cfg(windows)]

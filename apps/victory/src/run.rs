@@ -907,8 +907,20 @@ fn diagnostics(image: &victory_loader::LoadedImage, cfg: &victory_core::Config) 
     victory_hle::modules::audio::capture::start();
     watch(image.base(), image.info().size_of_image as usize);
     poke(image.base(), image.info().size_of_image as usize);
+    // Debugging aid: `VICTORY_LAND_WATCH=<rva>:<len>` (hex) says every GPU
+    // write-back into the `len` bytes the pointer at `rva` points to.
+    #[cfg(feature = "diagnostics")]
+    if let Some((rva, len)) = std::env::var("VICTORY_LAND_WATCH").ok().and_then(|v| {
+        let (rva, len) = v.split_once(':')?;
+        let hex = |s: &str| usize::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok();
+        Some((hex(rva)?, hex(len)?))
+    }) && rva.checked_add(8).is_some_and(|end| end <= image.info().size_of_image as usize)
+    {
+        victory_hle::watch_write_backs(image.base() + rva, len);
+    }
     // Debugging aid: `VICTORY_CRASH_SAVE=<rva>:<len>,...` (hex) writes those
-    // title ranges to `crash-<rva>.bin` in the cache dir on a crash.
+    // title ranges to `crash-<rva>.bin` in the cache dir on a crash. With
+    // `@<rva>:<len>`, `len` bytes from where the pointer at `rva` points.
     let size = image.info().size_of_image as usize;
     let ranges = std::env::var("VICTORY_CRASH_SAVE").unwrap_or_default();
     let hex = |s: &str| usize::from_str_radix(s.trim().trim_start_matches("0x"), 16).ok();
@@ -916,11 +928,19 @@ fn diagnostics(image: &victory_loader::LoadedImage, cfg: &victory_core::Config) 
         ranges
             .split(',')
             .filter_map(|r| r.split_once(':'))
-            .filter_map(|(rva, len)| Some((hex(rva)?, hex(len)?)))
-            .filter(|&(rva, len)| rva.checked_add(len).is_some_and(|end| end <= size))
-            .map(|(rva, len)| {
+            .filter_map(|(rva, len)| {
+                let (follow, rva) = match rva.trim().strip_prefix('@') {
+                    Some(rest) => (true, rest),
+                    None => (false, rva),
+                };
+                Some((hex(rva)?, hex(len)?, follow))
+            })
+            .filter(|&(rva, len, follow)| {
+                rva.checked_add(if follow { 8 } else { len }).is_some_and(|end| end <= size)
+            })
+            .map(|(rva, len, follow)| {
                 let file = cfg.cache_dir.join(format!("crash-{rva:x}.bin"));
-                (image.base() + rva, len, file)
+                (image.base() + rva, len, follow, file)
             })
             .collect(),
     );

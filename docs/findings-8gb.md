@@ -206,6 +206,17 @@ Prison cell, uncapped, three runs each, interleaved (RTX 4060 Ti 8 GB, Series S)
 The limit frees about 450 MB and gains no speed, and textures wait for room much more often. Not made a
 default. The crashed run was the `+0xa1fa8e` stop ([crash-addresses.md](crash-addresses.md)).
 
+## The `+0xa1fa8e` stop is survived (2026-12-03)
+
+Part of an array the game builds each frame gets overwritten by what reads as vertex data, and the game then stops on
+an index taken from it. The guard and what is known are in [crash-addresses.md](crash-addresses.md). A first version
+of the guard never fired, because the runtime rewrites the instruction just before the faulting one. No frame rate
+change is expected: the guard only runs when the game would have stopped (32 fps in the cell after the test above,
+diagnostics build, no cap).
+
+For finding the writer, diagnostics builds have `VICTORY_LAND_WATCH=<rva>:<len>`, which reports copy-backs over
+entries that look live, and `VICTORY_CRASH_SAVE=@<rva>:<len>`, which saves what a pointer points to at a crash.
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.

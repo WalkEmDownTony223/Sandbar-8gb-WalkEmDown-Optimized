@@ -264,6 +264,12 @@ mod texback;
 #[cfg(windows)]
 pub use spin::spin_stick;
 pub use host::on_failure;
+/// Debugging aid: say every write-back that changes title memory in the `len`
+/// bytes the pointer stored at `pointer` points to (`VICTORY_LAND_WATCH`).
+#[cfg(feature = "diagnostics")]
+pub fn watch_write_backs(pointer: usize, len: usize) {
+    land::watched::watch(pointer, len);
+}
 pub use host::log_defrag_counters;
 
 /// Drops spare D3D12 upload scratch buffers to reclaim Windows committed memory.

@@ -16,6 +16,7 @@
 | Upstream pull requests [13](https://github.com/SandBar-developer/VIctory-SandBar/pull/13) (pwu2775-dev) and [14](https://github.com/SandBar-developer/VIctory-SandBar/pull/14) (Kilvoctu) | Heap-group size alignment; a failing test fixture. |
 | Each shader signature element gets its own copy of its name (from ProjectLeonida/mandy 6641b9945) | The newer DirectX validator rejects the shared form for some programs. No visible or frame rate change seen here. |
 | SandBar 0.3.1 merged (up to 004eef617), with `VICTORY_EXACT64=0` | Cell 29-30 to 31-32 fps, card memory about 7.2 to 5.8 GB. `VICTORY_EXACT64=1` made eyeglasses glow white here. |
+| The `+0xa1fa8e` stop is survived: a draw item whose transforms are not there is drawn with none (`VICTORY_SKIP_BAD_TRANSFORM=0` stops as before) | The game stopped in roughly 1 of 10 runs that loaded the prologue save. Checked in game by damaging the same field on purpose: 128 hits, the game ran on. The damage itself is not fixed. [Details](docs/crash-addresses.md). |
 
 ## Measured
 

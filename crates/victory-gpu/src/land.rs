@@ -604,6 +604,67 @@ impl Notes {
     }
 }
 
+/// Debugging aid (diagnostics, `VICTORY_LAND_WATCH`): says every write-back
+/// that changes bytes in a stretch of title memory the card is not expected
+/// to write, such as an engine table found overwritten.
+#[cfg(feature = "diagnostics")]
+pub(crate) mod watched {
+    use std::sync::OnceLock;
+    use std::sync::atomic::{AtomicU64, Ordering};
+
+    /// Where the pointer to the stretch is stored, and its length.
+    static WATCH: OnceLock<(usize, usize)> = OnceLock::new();
+
+    pub fn watch(pointer: usize, len: usize) {
+        let _ = WATCH.set((pointer, len));
+    }
+
+    /// `after` is about to go over `before` at title address `at` (only the
+    /// bytes in which they differ are written).
+    pub(crate) fn writes(who: &str, at: usize, before: &[u8], after: &[u8]) {
+        let Some(&(pointer, len)) = WATCH.get() else { return };
+        // SAFETY: the caller of `watch` gave an address in the mapped image.
+        let from = unsafe { (pointer as *const usize).read_volatile() };
+        let n = before.len().min(after.len());
+        let (a, b) = (at.max(from), (at + n).min(from.saturating_add(len)));
+        if from == 0 || a >= b {
+            return;
+        }
+        let differ: Vec<usize> = (a - at..b - at).filter(|&i| before[i] != after[i]).collect();
+        // Entries (0x150 bytes) that look live where this writes: their first
+        // 0x40 bytes zero and a small index at +0x58. Memory the card writes
+        // and the table does not hold at this moment is left unsaid.
+        let mut live = Vec::new();
+        let mut seen = usize::MAX;
+        for &i in &differ {
+            let entry = (at + i - from) / 0x150;
+            if entry == seen {
+                continue;
+            }
+            seen = entry;
+            let mut head = [0u8; 0x60];
+            if !crate::host::read_into((from + entry * 0x150) as *const u8, &mut head) {
+                continue;
+            }
+            let index = u32::from_le_bytes([head[0x58], head[0x59], head[0x5a], head[0x5b]]);
+            if head[..0x40].iter().all(|&b| b == 0) && (1..0x1000).contains(&index) {
+                live.push((entry, index));
+            }
+        }
+        let Some(&(entry, index)) = live.first() else { return };
+        static SAID: AtomicU64 = AtomicU64::new(0);
+        let said = SAID.fetch_add(1, Ordering::Relaxed);
+        if said < 400 || said.is_power_of_two() {
+            eprintln!(
+                "VIctory: land watch: {who} changes {} bytes (piece {at:#x}+{n:#x}, table {from:#x}) over {} entries that look live, first {entry:#x} (index {index:#x}) (number {})",
+                differ.len(),
+                live.len(),
+                said + 1,
+            );
+        }
+    }
+}
+
 /// Lands one piece: `parts` (offsets from and to) of the bytes at `now`,
 /// which the card wrote, go into title memory from `title` on and into
 /// `held` ([`crate::safecopy::merge`] says how, and what `take` is). The
@@ -719,6 +780,14 @@ unsafe fn piece_at(
         pages += 1;
         if !differing[(title + from) / PAGE - base] {
             return;
+        }
+        #[cfg(feature = "diagnostics")]
+        {
+            // SAFETY: the caller's.
+            let (was, new) = unsafe { (std::slice::from_raw_parts(held.add(from), n), std::slice::from_raw_parts(now.add(from), n)) };
+            // SAFETY: the copy this piece comes from, held by the job.
+            let span = unsafe { copy.as_ref() }.map(|c| c.span());
+            watched::writes(&format!("land piece of copy {span:x?}"), title + from, was, new);
         }
         // SAFETY: the caller's; title memory, by an address that shows it
         // (`beside`) or the title's own.
