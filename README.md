@@ -14,6 +14,7 @@
 | `VICTORY_D3D12_BACKGROUND=0` by default | The driver does no shader work in the background. In our other tree this stopped graphics-card losses on this PC. |
 | 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`) | Guards against a stack overflow in NVIDIA's compiler (idea from ProjectLeonida/mandy#2929). |
 | Upstream pull requests [13](https://github.com/SandBar-developer/VIctory-SandBar/pull/13) (pwu2775-dev) and [14](https://github.com/SandBar-developer/VIctory-SandBar/pull/14) (Kilvoctu) | Heap-group size alignment; a failing test fixture. |
+| Each shader signature element gets its own copy of its name (from ProjectLeonida/mandy 6641b9945) | The newer DirectX validator rejects the shared form for some programs. No visible or frame rate change seen here. |
 
 ## Measured
 
