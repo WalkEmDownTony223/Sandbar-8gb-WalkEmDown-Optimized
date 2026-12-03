@@ -168,6 +168,31 @@ for the name table is included.
 Checked in game: one prison cell run, 30.0 fps median, no crash; the same 3 recorded pipelines have no
 host pipeline as before. No visible change or frame rate change is claimed.
 
+## SandBar 0.3.1 merged (2026-12-03)
+
+Upstream SandBar up to 004eef617 is now in this fork, with our defaults kept.
+
+| Measured here | Before the merge | With 0.3.1 |
+|---|---|---|
+| Prison cell, uncapped, median | 29.1 and 30.0 fps (two runs) | 31.4-32.2 fps (six runs) |
+| Card memory in the cell | about 7.2 GB | about 5.8 GB |
+| Boat scene, same view, held at 30 | 30.0 fps | 30.0 fps |
+| Boat driving, held at 30 | 25.6-27.7 fps | 26.0 and 30.0 fps (two runs, different views) |
+
+* The memory saving comes from upstream's `VICTORY_POOL_SMALL=1`: with `0` the card held 6.9-7.0 GB
+  against 5.9-6.1 GB (three runs each at the boat).
+* **`VICTORY_EXACT64` is off here** (upstream: on). With it on, eyeglasses and a pale object glowed
+  white in the prologue's interrogation, in two of two runs. It runs 19 programs in the title's shader
+  file that are otherwise left out on a 32-lane card (the build before the merge left them out too).
+  `--set VICTORY_EXACT64=1` runs them.
+* **Your F1 menu choices do not carry over:** upstream now reads
+  `%LOCALAPPDATA%ictory\sandbar-settings.txt`, not `victory-settings.txt`.
+* A 12-minute scripted prison walk had no crash.
+
+Not fixed: the title crash at `+0xa1fa8e` still happens (one of three cell runs one evening). A boat in
+one cutscene was drawn black in two of about ten runs with the merged build and in none of six repeats
+made to find it; none of 17 earlier runs showed it. Its cause is unknown.
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.

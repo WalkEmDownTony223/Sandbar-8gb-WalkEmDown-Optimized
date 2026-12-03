@@ -15,6 +15,7 @@
 | 64 MiB stack for the pipeline compile threads (`VICTORY_PIPELINE_STACK_MIB`) | Guards against a stack overflow in NVIDIA's compiler (idea from ProjectLeonida/mandy#2929). |
 | Upstream pull requests [13](https://github.com/SandBar-developer/VIctory-SandBar/pull/13) (pwu2775-dev) and [14](https://github.com/SandBar-developer/VIctory-SandBar/pull/14) (Kilvoctu) | Heap-group size alignment; a failing test fixture. |
 | Each shader signature element gets its own copy of its name (from ProjectLeonida/mandy 6641b9945) | The newer DirectX validator rejects the shared form for some programs. No visible or frame rate change seen here. |
+| SandBar 0.3.1 merged (up to 004eef617), with `VICTORY_EXACT64=0` | Cell 29-30 to 31-32 fps, card memory about 7.2 to 5.8 GB. `VICTORY_EXACT64=1` made eyeglasses glow white here. |
 
 ## Measured
 
@@ -23,7 +24,7 @@ RTX 4060 Ti 8 GB, driver 621.40, Ryzen 5 7600X, 32 GB, Windows 11 25H2, resizabl
 | Scene | This fork | SandBar's defaults |
 |---|---|---|
 | Opening cutscenes (average) | 31-34 fps | 27.2 fps |
-| Prison cell | 28-29 fps | 12-13 fps |
+| Prison cell | 31-32 fps (0.3.1 merged, 2026-12-03; card about 5.8 GB) | 12-13 fps (before 0.3.0) |
 | Opening, held at 30 (`--fps 30`), before the 2026-12-02 morning changes | 27.9-29.0 fps | not measured |
 | Opening, held at 30, current build | 27.6 fps | not measured |
 | Prison walk (recorded), current build | 27.8 fps | not measured |
