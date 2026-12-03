@@ -22,4 +22,8 @@ Haze fix ported (`VICTORY_HAZE=0.15`). Details: docs/findings-8gb.md.
 2026-12-02: writes kept for a skin or clothing bake are joined, not dropped, past their limit (from
 ProjectLeonida/mandy 2ab0b4b9d, after TaynanGT).
 
+2026-12-02 night: the water-light programs are on (`VICTORY_WATER_LIGHT=1`; without them the sea is dark navy), first-time
+textures that fit reserved free room are let in (`VICTORY_CAP_FREE_PARTS`), and the title's exit calls and mouse hooks log
+before ending the process. Measurements: docs/findings-8gb.md.
+
 Small sample (one PC, a few runs). `--set VICTORY_POOL_MIRROR=1277` restores the original.

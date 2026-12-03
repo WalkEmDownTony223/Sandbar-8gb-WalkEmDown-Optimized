@@ -120,6 +120,43 @@ the mangroves. No default run stopped at that spot, so whether the parts cause i
 - Of those six runs, two stopped with the `+0xa1fa8e` crash (one with the switches, one without).
 - Not taken: its per-heap list of physical-page writes (this title binds one view heap).
 
+## Dark water, refused textures and exit logging (2026-12-02, night)
+
+### The sea was darker than it should be
+
+This fork leaves two water-light programs (`5dc3b25986622949`, `6f225b641c5b0708`) out on 32-lane
+cards, because its authors reported dark squares with them. Without them the sea on this PC is a
+dark navy; with `VICTORY_WATER_LIGHT=1` it is turquoise. `victory play` now sets it. The boat scene
+held 30.0 fps both ways in a same-view comparison (one run each), and six later drives with it on,
+past the bridge, rocks and mangroves, showed no dark squares in the screenshots looked at (four of the six).
+The F1 menu's WATER LIGHT row turns it off.
+
+### First-time textures were refused while room was free
+
+On a full card the limit that keeps 512 MB free counted space already set aside for textures, and
+still empty, as used. In the boat scene about 200,000-800,000 first uploads per run were refused
+this way. A texture that fits a free part of that space is now let in
+(`VICTORY_CAP_FREE_PARTS=0` restores the old rule).
+
+| Boat scene, held at 30 | Before | After |
+|---|---|---|
+| First uploads refused, same-view runs (two each) | 480,000 and 526,000 | 17 and 4,760 |
+| Same view | 30.0 fps | 30.0 fps |
+| Driving (three runs each) | 25.8 / 25.8 / 27.7 fps | 25.6 / 26.0 / 26.4 fps |
+| Parked at the dock (three runs each) | 21.9 / 26.3 / 28.4 fps | 22.1 / 23.7 / 24.4 fps |
+| Card memory in the same view | about 6,860 MB | about 6,990 MB |
+
+The drives take different paths, so those rows overlap and show no clear cost; a small one at the
+dock is not ruled out. **A better picture is not established:** flat neon-green foliage appeared in
+one cutscene frame in one of five runs without the change and in none of five with it.
+
+### A crash when starting to drive the boat
+
+A player saw the game close just after taking the wheel, with nothing in the log, no crash record
+and no Windows event. It did not happen again in later scripted drives, including one with real
+mouse and keyboard input, so the cause is unknown. The title's exit calls and the mouse hooks now
+write a line and flush the log before ending the process, so a repeat should leave a trace.
+
 ## Open
 
 - Dips below 30 come in shots with 4,000-5,000 draws; the processor's frame preparation (copies, waits) grows there.
