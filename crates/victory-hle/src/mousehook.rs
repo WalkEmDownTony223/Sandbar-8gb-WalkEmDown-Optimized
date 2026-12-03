@@ -222,6 +222,15 @@ pub fn engine_time_ms() -> Option<u32> {
     Some(unsafe { ((base + ENGINE_TIME_MS) as *const u32).read_unaligned() })
 }
 
+/// A hooked function returned with no return address kept for this thread:
+/// there is nowhere to go back to. Said first (the process ends without
+/// another line, and no crash handler sees an abort).
+fn lost_return(hook: &str) -> ! {
+    tracing::error!(hook, "mouse hook: a function returned on a thread that did not enter it; ending");
+    victory_core::logging::flush(std::time::Duration::from_secs(2));
+    std::process::abort()
+}
+
 fn ptr_ok(at: u64) -> bool {
     at >= 0x1_0000 && (at >> 47) == 0 && (at & 3) == 0
 }
@@ -243,7 +252,7 @@ unsafe extern "C" fn look_entered(regs: *mut Regs) {
 
 unsafe extern "C" fn look_returned(_rax: u64, slot: *mut u64) {
     let Some((ret, block)) = LOOK_CALLS.with(|c| c.borrow_mut().pop()) else {
-        std::process::abort();
+        lost_return("look");
     };
     // SAFETY: `after_code`'s return-address slot on the stack.
     unsafe { *slot = ret };
@@ -374,7 +383,7 @@ unsafe extern "C" fn auto_center_before(regs: *mut Regs) {
 
 unsafe extern "C" fn auto_center_after(_rax: u64, slot: *mut u64) {
     let Some((ret, ac, cur_h, cur_p)) = AUTO_CENTER_CALLS.with(|c| c.borrow_mut().pop()) else {
-        std::process::abort();
+        lost_return("vehicle auto-center");
     };
     // SAFETY: `after_code`'s return-address slot on the stack.
     unsafe { *slot = ret };
@@ -690,7 +699,7 @@ unsafe extern "C" fn map_get_cam_before(regs: *mut Regs) {
 
 unsafe extern "C" fn map_cam_returned(rax: u64, slot: *mut u64) {
     let Some(ret) = MAP_CAM_CALLS.with(|c| c.borrow_mut().pop()) else {
-        std::process::abort();
+        lost_return("map camera");
     };
     // SAFETY: `after_code`'s return-address slot on the stack.
     unsafe { *slot = ret };

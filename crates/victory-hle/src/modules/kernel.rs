@@ -364,10 +364,17 @@ pub extern "system" fn OutputDebugStringW(text: *const u16) {
     }
 }
 
+/// The log is written by a thread of its own, which ends with the process:
+/// the lines that say why it ends are waited for first.
+fn last_lines() {
+    victory_core::logging::flush(std::time::Duration::from_secs(2));
+}
+
 /// The CRT's `exit`, through which the title's entry point returns: logs
 /// the code and the caller, then exits on the host.
 pub extern "C" fn exit(code: i32) -> ! {
     tracing::warn!(code, from = %host::callers(), "title exits");
+    last_lines();
     host::exit(code)
 }
 
@@ -380,12 +387,14 @@ pub extern "system" fn ExitProcess(code: u32) -> ! {
     tracing::warn!(code, from = %host::callers(), "title calls ExitProcess");
     #[cfg(windows)]
     victory_loader::exit_notices();
+    last_lines();
     host::exit_process(code)
 }
 
 /// The CRT's `abort` (also reached from `terminate`): logged like [`exit`].
 pub extern "C" fn abort() -> ! {
     tracing::error!(from = %host::callers(), "title aborts");
+    last_lines();
     host::abort()
 }
 
@@ -393,6 +402,7 @@ pub extern "C" fn abort() -> ! {
 /// the host's `abort`.
 pub extern "C" fn terminate() -> ! {
     tracing::error!(from = %host::callers(), "title calls terminate");
+    last_lines();
     host::abort()
 }
 
@@ -428,6 +438,7 @@ extern "system" fn report_unhandled(info: *const c_void) -> i32 {
 pub extern "system" fn TerminateProcess(process: *mut c_void, code: u32) -> i32 {
     if process as isize == -1 {
         tracing::warn!(code, from = %host::callers(), "title terminates the process");
+        last_lines();
     }
     host::terminate_process(process, code)
 }

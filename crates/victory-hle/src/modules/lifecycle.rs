@@ -1189,6 +1189,8 @@ fn end() {
     // Compiled host pipelines kept for the next run.
     #[cfg(windows)]
     victory_gpu::pipeline::save_pipeline_cache();
+    tracing::info!("ending the process");
+    victory_core::logging::flush(std::time::Duration::from_secs(2));
     // SAFETY: ends this process, as the console ends a suspended title.
     unsafe { TerminateProcess(GetCurrentProcess(), 0) };
 }

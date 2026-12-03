@@ -23,6 +23,11 @@ that.
   at the start of the prologue. Roughly 3 of 40 runs that loaded this save.
 - **Cause:** not known. The memory status line just before it in the log (`the title asks the system's memory status
   ... available_mb=0`) comes from the crash reporter and is not the cause.
+- **From the dumps:** the faulting instruction is `vmovss xmm1, [rsi+0x30]` in the title's function at `+0xa1f6f0`,
+  which is handed a draw item (items 0xf0 bytes apart). `rsi` is an index from that item times 0xb0, added to the
+  base of a global array (pointer at `0x147c177d0`). The index is garbage, so the address is unmapped or never
+  committed. Stack: `+0xa1fa8e` < `+0x32972e6` < `+0x3297170` < `+0x7e5c25` < `+0x43c4591` < `+0x43c4314` <
+  `+0x2215eca`. What writes the bad value is not known.
 
 ## `+0x2219650`: Series S with DLAA
 
