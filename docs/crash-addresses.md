@@ -28,6 +28,11 @@ that.
   base of a global array (pointer at `0x147c177d0`). The index is garbage, so the address is unmapped or never
   committed. Stack: `+0xa1fa8e` < `+0x32972e6` < `+0x3297170` < `+0x7e5c25` < `+0x43c4591` < `+0x43c4314` <
   `+0x2215eca`. What writes the bad value is not known.
+- **Eight dumps (2026-12-02 and 03):** in all eight the draw item's field at `+0xac` is a small number
+  (`0x26` to `0x7c`). The function uses it to pick a 0x150-byte entry of the array whose pointer is at
+  `0x147c177c0`, and takes the index from that entry's field at `+0x58`. So the bad value is in that entry
+  (or the array pointer), not in the draw item. The dumps do not hold the array. One of the eight was a run
+  with `VICTORY_VRAM_BUDGET_MB=6144`; the others were without it.
 
 ## `+0x2219650`: Series S with DLAA
 

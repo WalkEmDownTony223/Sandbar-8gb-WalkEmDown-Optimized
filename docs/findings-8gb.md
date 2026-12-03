@@ -186,12 +186,25 @@ Upstream SandBar up to 004eef617 is now in this fork, with our defaults kept.
   file that are otherwise left out on a 32-lane card (the build before the merge left them out too).
   `--set VICTORY_EXACT64=1` runs them.
 * **Your F1 menu choices do not carry over:** upstream now reads
-  `%LOCALAPPDATA%ictory\sandbar-settings.txt`, not `victory-settings.txt`.
+  `%LOCALAPPDATA%\victory\sandbar-settings.txt`, not `victory-settings.txt`.
 * A 12-minute scripted prison walk had no crash.
 
 Not fixed: the title crash at `+0xa1fa8e` still happens (one of three cell runs one evening). A boat in
 one cutscene was drawn black in two of about ten runs with the merged build and in none of six repeats
 made to find it; none of 17 earlier runs showed it. Its cause is unknown.
+
+## 6 GB video-memory limit, retested without the mirror pool (2026-12-03)
+
+Prison cell, uncapped, three runs each, interleaved (RTX 4060 Ti 8 GB, Series S).
+
+| setting | fps (median of the last 90 s) | card memory in use | status lines with no texture room |
+|---|---|---|---|
+| default (budget about 6.9 GB) | 32.2 / 32.0 / 31.9 | 5.8 GB | about 1 in 7 |
+| `VICTORY_VRAM_BUDGET_MB=6144` | 31.3 / 31.8 (a third run crashed) | 5.35 GB | 4 to 7 in 10 |
+| the same with `VICTORY_MEMORY_CARD_MB=1536` | 32.1 / 32.3 / 32.0 | 5.33 GB | about 7 in 10 |
+
+The limit frees about 450 MB and gains no speed, and textures wait for room much more often. Not made a
+default. The crashed run was the `+0xa1fa8e` stop ([crash-addresses.md](crash-addresses.md)).
 
 ## Open
 
