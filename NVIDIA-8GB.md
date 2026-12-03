@@ -27,3 +27,6 @@ textures that fit reserved free room are let in (`VICTORY_CAP_FREE_PARTS`), and 
 before ending the process. Measurements: docs/findings-8gb.md.
 
 Small sample (one PC, a few runs). `--set VICTORY_POOL_MIRROR=1277` restores the original.
+
+Credit for the work taken from [Mandy](https://github.com/ProjectLeonida/mandy) (ProjectLeonida/mandy): its authors
+Kal0s-design (with TaynanGT before them) and KelboLive; see README Credits.

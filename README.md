@@ -213,6 +213,10 @@ Attach both logs (the play log in `%LOCALAPPDATA%\victory\logs\` and
 
 A tree of other people's work with a little on top; the history is kept.
 
+- **[Mandy](https://github.com/ProjectLeonida/mandy)** (ProjectLeonida/mandy) and its contributors, for
+  work this fork took after SandBar: keeping the writes of one-shot bakes (2ab0b4b9d by Kal0s-design,
+  after TaynanGT), one signature name per element (6641b9945 by KelboLive), and the larger pipeline
+  compile stack (the idea of ProjectLeonida/mandy#2929).
 - **trustno1-coder**, who maintains the
   [NVIDIA fork](https://codeberg.org/TrustNo1-Coder/VIctory-NVIDIA) this project continues,
   and everyone who sent it pull requests: everything above the memory model.
@@ -225,7 +229,7 @@ A tree of other people's work with a little on top; the history is kept.
   **[avatarmanz/VIctory-7900XTX](https://github.com/avatarmanz/VIctory-7900XTX)**,
   **[codec-d/cool_fox](https://github.com/codec-d/cool_fox)**,
   **[DexNom/VIctory](https://github.com/DexNom/VIctory)**,
-  Leonida, Kelvaroq's fork, Neptune, xcl, and the others foxhound's README
+  Leonida (Mandy), Kelvaroq's fork, Neptune, xcl, and the others foxhound's README
   names.
 - **[Belobug/VIctory-Belobug-AMD](https://github.com/Belobug/VIctory-Belobug-AMD)**:
   ported here by hand, among them the descriptor-heap record switches
