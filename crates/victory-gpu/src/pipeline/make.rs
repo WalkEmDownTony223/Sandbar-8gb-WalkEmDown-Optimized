@@ -263,7 +263,9 @@ fn leave_out() -> &'static [String] {
 /// runs r_water1 and r_water3 of 2026-11-26: 25 fps with them, 30 without, the blocks gone;
 /// fxceless/victory-fork's README of 2026-11-27 names the same two programs and form). Left
 /// out there, the water has no light of its own depth (darker, bluer) and no blocks (#739);
-/// `VICTORY_WATER_LIGHT=1` (or WATER LIGHT in the F1 menu) runs them again.
+/// `VICTORY_WATER_LIGHT=1` (or WATER LIGHT in the F1 menu) runs them again;
+/// `victory play` sets it (2026-12-02: no dark tiles on the boat of an RTX
+/// 4060 Ti, and the sea without them was near black).
 const WATER_LIGHT: [&str; 2] = ["5dc3b25986622949", "6f225b641c5b0708"];
 
 fn water_light_left_out(shaders: &[Arc<Shader>]) -> bool {

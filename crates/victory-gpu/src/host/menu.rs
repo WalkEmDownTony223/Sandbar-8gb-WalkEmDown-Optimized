@@ -261,7 +261,8 @@ const ABOUT_SHADOW_LIFT: [&str; 3] = [
 ];
 
 /// The rows a preset sets. Water light and the two passes left out stay as the defaults
-/// have them in every preset: turned on they show dark blocks underwater (#739) and smears.
+/// have them in every preset: the water light on (its dark blocks of #739 are why OFF is
+/// kept in the menu), the passes run.
 const PRESET_ROWS: &[&str] = &[
     "VICTORY_MENU_CONSOLE",
     X_RES,
@@ -579,7 +580,7 @@ fn about_item(var: &str) -> [&'static str; 3] {
         ],
         "VICTORY_WATER_LIGHT" => [
             "ON: THE WATER GETS THE LIGHT OF ITS OWN DEPTH. OFF: THE",
-            "WATER IS DARKER AND BLUER, A LITTLE FASTER.",
+            "WATER IS MUCH DARKER. OFF IF DARK SQUARES SHOW ON IT.",
             "",
         ],
         "VICTORY_LEAVE_OUT" => [

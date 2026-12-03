@@ -119,6 +119,11 @@ const SETTINGS: &[(&str, &str)] = &[
     // The brown veil in fogged rooms: 15 % of the fog's light along near
     // views, all of it for the sky and far views (from the 8 GB tree).
     ("VICTORY_HAZE", "0.15"),
+    // The water's own light (two 64-lane programs, left out on 32-lane
+    // hosts for the dark tiles of #739). Without it the sea is dark navy,
+    // with it clear turquoise, at the same 30 fps on the boat (RTX 4060 Ti,
+    // 2026-12-02). F1 WATER LIGHT turns it off.
+    ("VICTORY_WATER_LIGHT", "1"),
     // (VICTORY_AMBIENT_SPECULAR off: its stand-in reflections took garbage colours, whole
     // vehicles green or purple, 2026-11-28; F1 REFLECTION ESTIMATE turns it on)
     // Rays miss every node while the structure builder is off (no garbage
