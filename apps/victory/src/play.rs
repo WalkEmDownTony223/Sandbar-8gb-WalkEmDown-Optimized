@@ -4,7 +4,7 @@
 //! there is to start. What `scripts\play-nvidia.ps1` does, built in.
 //!
 //! Nothing is written beside the program or into the title's folder: the
-//! settings the F1 menu saves (`victory-settings.txt`), the logs and NVIDIA's
+//! settings the F1 menu saves (`sandbar-settings.txt`), the logs and NVIDIA's
 //! files are kept under `%LOCALAPPDATA%\victory`, where the caches and the
 //! saves already are.
 //!
@@ -103,8 +103,11 @@ const SETTINGS: &[(&str, &str)] = &[
     // Small textures at 4 KiB in the pool. One switch, RTX 2060, Series S:
     // about 10 fps to 13, about 800 MB less on the card (2026-11-28).
     // The device losses that kept this off are where the switch is read.
-    // Off again (2026-11-28): with it on, trees flashed in and out in play.
-    ("VICTORY_POOL_SMALL", "0"),
+    // Off on 2026-11-28 for trees flashing in and out, which came from the translator changes
+    // reverted in the same second (a1fe8350) and fixed the next morning (1b4b6cd4). On again
+    // (2026-12-02): spin bench, RTX 3080, Series S: 21.3 fps mean either way, 7.54 against
+    // 8.65 GB of video memory, 20.2 against 21.8 GB private.
+    ("VICTORY_POOL_SMALL", "1"),
     ("VICTORY_TABLED_REREAD", "1"),
     ("VICTORY_QUEUE_HOST_TEXTURES", "0"),
     // Descriptor heaps' records
@@ -134,6 +137,11 @@ const SETTINGS: &[(&str, &str)] = &[
     ("VICTORY_NAN_SCRUB", "1"),
     // Pixel programs keep the console's early depth test
     ("VICTORY_EARLY_DEPTH", "1"),
+    // The three reflection programs refused on 32 lanes (two temporal resolves and the
+    // screen-space ray pre-pass, their dispatches dropped every frame) run folded with LDS in
+    // order across the lanes: no specks or grey wash, the lighting better, and no cost
+    // (2026-12-02, RTX 3080, Series S: 27.1 against 26.2 fps in the same scene)
+    ("VICTORY_EXACT64", "1"),
     // No pass is left out (VICTORY_LEAVE_OUT unset). The decal heap's
     // defragmentation (02384a60fda6f2d0, once 11.85 ms of the card a frame on
     // 64-lane waves spun on 32 lanes) is ~26 us a dispatch now; the heat haze
@@ -215,6 +223,15 @@ const SETTINGS: &[(&str, &str)] = &[
     // 22.4-24.1 with the copy-back, the image as before, no flicker).
     ("VICTORY_POOL_MIRROR_TEXTURES", "1"),
     ("VICTORY_POOL_BACK", "0"),
+    // Without the copy-back, the title's CPU writes over ranges shaders were declared to
+    // write were left out for good: frozen faces, jumping meshes. The coherent set sends
+    // them, only the dwords the CPU changed (DIFF, nothing copied back or landed), over the
+    // blocks where the CPU was seen changing what shaders write (NARROW): ~1.7 MB in 19
+    // ranges, ~0.09 MB and ~1.8 ms of CPU compare a frame. Faces right, no fps lost
+    // (2026-12-02, RTX 3080, Series S: 28.6 against 27.1 fps in the same scene).
+    ("VICTORY_POOL_COHERENT", "1"),
+    ("VICTORY_POOL_COHERENT_DIFF", "1"),
+    ("VICTORY_POOL_COHERENT_NARROW", "1"),
     // No guards outside the heaps of descriptors: the title's threads do not
     // wait on the write watch (watch.rs, `no_guards`).
     ("VICTORY_NO_GUARDS", "0"),
@@ -581,12 +598,12 @@ fn home() -> Result<PathBuf> {
     Ok(PathBuf::from(base).join("victory"))
 }
 
-/// `victory pads`: the pad settings `victory-settings.txt` holds (`VICTORY_PAD_BUTTONS`,
+/// `victory pads`: the pad settings `sandbar-settings.txt` holds (`VICTORY_PAD_BUTTONS`,
 /// `VICTORY_GENERIC_PADS`, `VICTORY_DUALSENSE`) put into the environment, as a start puts them,
 /// so it shows what the game will read. One already in the environment is kept.
 pub fn pad_settings() {
     let Ok(home) = home() else { return };
-    let text = std::fs::read_to_string(home.join("victory-settings.txt")).unwrap_or_default();
+    let text = std::fs::read_to_string(home.join("sandbar-settings.txt")).unwrap_or_default();
     // The last line of a setting wins, as at a start.
     for (k, v) in parse_menu(&text).into_iter().rev() {
         let pads = k.starts_with("VICTORY_PAD_") || k == "VICTORY_GENERIC_PADS" || k == "VICTORY_DUALSENSE";
@@ -1641,7 +1658,7 @@ pub(crate) fn prepare(o: &Play) -> Result<Ready> {
 
     let home = home()?;
     std::fs::create_dir_all(&home).with_context(|| format!("creating {}", home.display()))?;
-    let menu_file = home.join("victory-settings.txt");
+    let menu_file = home.join("sandbar-settings.txt");
     let mut menu = parse_menu(&std::fs::read_to_string(&menu_file).unwrap_or_default());
     // Safe start: Shift held while starting leaves the saved picture choices out of this
     // start (the file is not changed), so a choice the PC cannot run (4K with hardware
@@ -1818,7 +1835,7 @@ pub(crate) fn apply_defaults() {
     }
     use clap::Parser;
     let Ok(home) = home() else { return };
-    let menu = parse_menu(&std::fs::read_to_string(home.join("victory-settings.txt")).unwrap_or_default());
+    let menu = parse_menu(&std::fs::read_to_string(home.join("sandbar-settings.txt")).unwrap_or_default());
     let (s, _) = settings(&Plain::parse_from(["play"]).play, &menu, None);
     // SAFETY: before anything else is set up: no other thread of ours runs yet.
     unsafe {
@@ -2387,6 +2404,9 @@ VICTORY_MENU_ULTRA=1
                 ("VICTORY_NO_GUARDS", "0"),
                 ("VICTORY_COMING_AT_SUBMIT", "0"),
                 ("VICTORY_SUBMIT_FRAMES", "1"),
+                ("VICTORY_POOL_COHERENT", "1"),
+                ("VICTORY_POOL_COHERENT_DIFF", "1"),
+                ("VICTORY_POOL_COHERENT_NARROW", "1"),
                 ("VICTORY_SUBMIT_DEPTH", "128"),
                 ("VICTORY_WINDOW_KB", "256"),
                 ("VICTORY_WINDOW_TAILS", "1"),

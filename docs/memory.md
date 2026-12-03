@@ -85,6 +85,19 @@ is linked with `/HIGHENTROPYVA:NO` (`apps/victory/build.rs`). With it on, the
 driver's ranges lie above 2^40, outside the title's window, and card pools are
 not made (the log says so).
 
+The same setting lets other libraries' reservations land in the title's
+window, [4 GiB, 2^37), the reach of the translated shaders. CUDA is the
+largest. Only the layer uses it: NVIDIA's DLSS starts it when its device is
+handed over. When it starts, it reserves 36 GB at 0xf00000000 and 16 GB at
+0x1800000000. On Series X the title's heaps then found no room (#6, #17). The
+layer now starts CUDA itself while Streamline loads, before the title runs,
+with every free run of the window reserved for those few milliseconds
+(`crates/victory-gpu/src/window.rs`), so CUDA's room lies above the window.
+`VICTORY_CUDA_PRELOAD=0` turns that off. If CUDA cannot be started then, the
+window is held the same way while DLSS starts (`VICTORY_FENCE_DLSS_START=0`:
+not). The log line `the title's window around DLSS's start` says how much of
+the window DLSS's start took: 0 when this works.
+
 Card pools need a resizable BAR, a recent Windows 11 (24H2 or newer; Windows
 10 has no GPU upload heaps, resizable BAR on or not) and a driver that offers
 them. When the device says it offers none (`D3D12_OPTIONS16`), the log says
@@ -162,6 +175,48 @@ memory **before the title's fence** is signalled, and landing tells the
 texture readers. That copy-back is recorded off the hot path (its time on the
 submitting thread went from 6.4-10.7 ms to 1.3-1.5 ms a frame), but its kept
 buffers cost VRAM: leaving it out uses about 700 MB less video memory.
+
+Without the copy-back, faces stay frozen in their rest pose (issues #8, #9,
+#11): shaders are declared to write ~2.7 GB a frame over the pool in coarse
+ranges, and the title's CPU writes inside them (per-frame inputs, it seems)
+never reach the mirror. `VICTORY_POOL_COHERENT=1` (on in `victory play` with
+`_DIFF=1` and `_NARROW=1` since 2026-12-02, off in the layer; only with
+`VICTORY_POOL_BACK=0`) keeps a **coherent set**: a 64 KiB block joins when the
+sweep finds the title's CPU wrote it over declared shader writes. Inside the
+set the pool behaves as with `VICTORY_POOL_BACK=1` (CPU writes sent around the
+flights in the air, shader writes copied back and landed); outside it nothing
+changes. The set only grows, up to `VICTORY_POOL_COHERENT_MAX_MB` (256 by
+default). `VICTORY_POOL_COHERENT_PULL=1` merges a joining block's earlier
+shader writes into title memory before it is synced;
+`VICTORY_POOL_COHERENT_JOIN_WAIT=1` makes a join wait for the flights in the
+air over its block. The log line `pool coherent set (VICTORY_POOL_COHERENT)`
+gives its size, joins, the CPU bytes it sends that were dropped before, and the
+landing time.
+
+The set's copy-back is what it costs (Series S spin bench, RTX 3080: 22.2 to
+20.1 fps, ~220 MB of declared shader writes copied back a frame, 5-13 ms of
+landing, +440 MB of video memory). Its other modes, all off by default:
+
+- `VICTORY_POOL_COHERENT_DIFF=1`: nothing is copied back. Each time the sweep
+  finds a block of the set written, it compares the block with a copy kept in
+  the PC's memory (as many bytes as the set) and sends only the dwords the
+  title's CPU changed, joined over gaps of up to 256 bytes where no shader
+  writes. What shaders wrote in the mirror stays wherever the CPU did not
+  write, so title memory being older there does no harm. A block is sent whole
+  once when it joins, as before. If the title's CPU reads what shaders wrote
+  there, it reads old bytes.
+- `VICTORY_POOL_COHERENT_BACK=0`: nothing is copied back, and the set's blocks
+  are sent whole as with the copy-back. A send then carries title memory's old
+  bytes over what shaders wrote in the block.
+- `VICTORY_POOL_COHERENT_NARROW=1`: a block joins only once the title's CPU is
+  seen changing a dword that shaders were declared to write. It is compared
+  with a copy taken at its first write. With the compare, a block that joins
+  this way is never sent whole.
+- `VICTORY_POOL_COHERENT_QUIET_S=N`: a block the title's CPU has not written
+  for N seconds leaves the set.
+
+The line names the mode and gives, a frame, the CPU bytes sent in the set,
+the compare's time and reads, the bytes copied back and the landing time.
 
 ### Arena upload-on-write: the 16 GiB arena refreshed by notices
 
@@ -319,6 +374,9 @@ VICTORY_LAND_IN_PLACE=2
 VICTORY_POOL_MIRROR=1277
 VICTORY_POOL_MIRROR_TEXTURES=1
 VICTORY_POOL_BACK=0
+VICTORY_POOL_COHERENT=1
+VICTORY_POOL_COHERENT_DIFF=1
+VICTORY_POOL_COHERENT_NARROW=1
 VICTORY_NO_GUARDS=1
 VICTORY_COMING_AT_SUBMIT=1
 VICTORY_SUBMIT_FRAMES=2
@@ -335,12 +393,13 @@ wins over the default in either of these ways:
 
 - on the command line: `victory.exe play "D:\Games\MyDump\game_scarlett_master.exe" --set VICTORY_POOL_MIRROR=0`
   (Steam launch options take the same `--set`);
-- a line in `%LOCALAPPDATA%\victory\victory-settings.txt` (or under
+- a line in `%LOCALAPPDATA%\victory\sandbar-settings.txt` (or under
   `VICTORY_HOME`): `VICTORY_POOL_MIRROR=0`. A line with an empty value,
   `VICTORY_POOL_MIRROR=`, removes the default instead.
 
 `0` turns each of the on/off switches off; `VICTORY_POOL_BACK=1` puts the
-pool's copy-back back in. The submit frames are numbers, not
+pool's copy-back back in, and `VICTORY_POOL_COHERENT=0` leaves the CPU writes
+over shader-written ranges out again (faces freeze). The submit frames are numbers, not
 on/off: `VICTORY_SUBMIT_FRAMES=1` and `VICTORY_SUBMIT_DEPTH=64` (or empty
 lines for both) are the layer's own behaviour from before; `VICTORY_SUBMIT_FRAMES=0`
 is stricter still (the present waits until its own frame is sent). Turning
@@ -357,6 +416,7 @@ scripts\play-nvidia.ps1 -Exe 'D:\Games\MyDump\game_scarlett_master.exe' -More @{
   VICTORY_CARD_POOLS='185:38:47'; VICTORY_HEAP_HOOKS='1'; VICTORY_CARD_FILLS='1'
   VICTORY_ARENA_UPLOAD='1'; VICTORY_LAND_IN_PLACE='2'; VICTORY_POOL_MIRROR='1277'
   VICTORY_POOL_MIRROR_TEXTURES='1'; VICTORY_POOL_BACK='0'
+  VICTORY_POOL_COHERENT='1'; VICTORY_POOL_COHERENT_DIFF='1'; VICTORY_POOL_COHERENT_NARROW='1'
   VICTORY_NO_GUARDS='1'; VICTORY_COMING_AT_SUBMIT='1'
   VICTORY_SUBMIT_FRAMES='2'; VICTORY_SUBMIT_DEPTH='128'
   VICTORY_WINDOW_KB='256'; VICTORY_WINDOW_TAILS='1'; VICTORY_STREAM_BOUND='1' }
